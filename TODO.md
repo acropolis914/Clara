@@ -108,6 +108,7 @@
 ---
 
 ## 🧩 UI Decoupling & Multi-Framework Architecture (Parked)
+> Design and rationale: [docs/CONTROL_API.md](docs/CONTROL_API.md), ADR-012 and ADR-013 in [docs/DECISIONS.md](docs/DECISIONS.md). Parked until the ops layer (M0) is picked up; do not start with a transport.
 - [ ] `[Diff: 3]` Extract Headless Session & Engine Controller: Decouple backend state and event dispatching from `carla_host.py:HostWindow` into a framework-agnostic `SessionController`.
 - [ ] `[Diff: 2]` Standardize UI Manifest & Operations API: Implement pure command bus (`core/ops.py`) for pluggable frontends (Transport, Rack, Patchbay, Plugin Browser, Session).
 - [ ] `[Diff: 2]` Framework-agnostic Rack and Canvas data models: Decouple `carla_skin.py` and `patchcanvas/` logic from `QWidget` / `QGraphicsItem` hierarchies.

@@ -171,7 +171,7 @@ Refer to [`installation.md`](installation.md) for full distribution-specific bui
 
 ## Roadmap
 
-Active task tracking and architectural priorities are maintained in [TODO.md](TODO.md).
+Active task tracking and architectural priorities are maintained in [TODO.md](TODO.md). Architecture, decisions, plans and design documents live in [docs/](docs/README.md), starting with the [architecture map](docs/ARCHITECTURE.md) and the [ADR log](docs/DECISIONS.md).
 
 **Recently shipped:**
 - [x] Rich CLI startup banner and a safe SIGINT exit prompt.
