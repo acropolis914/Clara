@@ -202,6 +202,37 @@ def test_no_bridge_entries_are_stable():
     assert resolve_no_bridge_entries([], ["a"]) == []
 
 
+def test_positions_save_keeps_existing_containers(storage, tmp):
+    """Older save paths call save_canvas_positions() without metadata.
+
+    They must not erase layout containers that are already in the file; that is
+    how autosaves used to lose the Piano/Violin groups on a recovery load.
+    """
+    containers = [{"id": "container_1", "title": "Buses", "type": "vbox",
+                   "color": "#89b4fa", "pos": [10, 20],
+                   "members": [{"plugin_id": -1, "pw_node_name": "BUS-MIC",
+                                "name": "BUS-MIC", "split_mode": 0}]}]
+    positions = [{"name": "BUS-MIC", "pos1x": 10, "pos1y": 20, "pos2x": 0, "pos2y": 0,
+                  "split": False}]
+
+    for name in ("f.carjp", "g.carxp"):
+        path = _write_json(os.path.join(tmp, name), CARJP) if name.endswith(".carjp") \
+            else _write_text(os.path.join(tmp, name), CARXP)
+        assert storage.save_canvas_positions(path, positions,
+                                             {"patchbay_containers": containers}) is True
+        assert storage.save_canvas_positions(path, positions) is True
+        loaded = storage.load_canvas_positions(path)
+        kept = getattr(loaded, "patchbay_containers", None)
+        assert kept and kept[0]["title"] == "Buses", "%s lost its containers" % name
+
+        # An explicit list still wins, so deleting every container keeps working.
+        assert storage.save_canvas_positions(path, positions,
+                                             {"patchbay_containers": []}) is True
+        loaded = storage.load_canvas_positions(path)
+        assert not getattr(loaded, "patchbay_containers", None), \
+            "%s kept containers after an explicit empty list" % name
+
+
 def test_failed_save_is_reported(storage, tmp):
     target = os.path.join(tmp, "e.carjp")
     assert storage.finalize_from_backend_save(target, os.path.join(tmp, "missing.carjp")) is False
@@ -218,6 +249,7 @@ def main():
         test_prepare_for_load_sets_per_plugin_bridge(storage, tmp)
         test_prepare_for_load_no_bridge(storage, tmp)
         test_no_bridge_entries_are_stable()
+        test_positions_save_keeps_existing_containers(storage, tmp)
         test_failed_save_is_reported(storage, tmp)
     test_new_saves_default_to_json(storage)
     print("project_storage: all checks passed")

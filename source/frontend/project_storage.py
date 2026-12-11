@@ -214,9 +214,21 @@ class CarlaXmlProjectHandler(BaseProjectHandler):
             if root.tag != "CARLA-PROJECT":
                 return False
 
+            existing_containers = None
             for child in list(root):
                 if child.tag == "CanvasPositions":
+                    containers_elem = child.find("Containers")
+                    if containers_elem is not None and containers_elem.text:
+                        existing_containers = containers_elem.text
                     root.remove(child)
+
+            # Callers that do not pass container metadata (older save paths) must
+            # not silently erase the layout that is already in the file.
+            containers_value = None
+            if extra_metadata is not None and "patchbay_containers" in extra_metadata:
+                containers_value = extra_metadata["patchbay_containers"]
+            elif existing_containers:
+                containers_value = existing_containers
 
             canvas_pos_elem = ET.SubElement(root, "CanvasPositions")
             canvas_pos_elem.set("infinite_canvas", "true")
@@ -229,9 +241,9 @@ class CarlaXmlProjectHandler(BaseProjectHandler):
                     canvas_pos_elem.set("split_view_enabled", "1" if extra_metadata["split_view_enabled"] else "0")
                 if "split_view_sizes" in extra_metadata:
                     canvas_pos_elem.set("split_view_sizes", ",".join(str(s) for s in extra_metadata["split_view_sizes"]))
-                if "patchbay_containers" in extra_metadata and extra_metadata["patchbay_containers"]:
-                    c_elem = ET.SubElement(canvas_pos_elem, "Containers")
-                    c_elem.text = json.dumps(extra_metadata["patchbay_containers"])
+            if containers_value:
+                c_elem = ET.SubElement(canvas_pos_elem, "Containers")
+                c_elem.text = containers_value if isinstance(containers_value, str) else json.dumps(containers_value)
 
             for pos_data in positions:
                 name = str(pos_data.get("name", "")).strip()
@@ -482,6 +494,18 @@ class CarlaJsonProjectHandler(BaseProjectHandler):
                     doc = {}
 
             if "CARLA-PROJECT" in doc and isinstance(doc["CARLA-PROJECT"], dict):
+                existing_containers = doc.get("patchbay_containers")
+                if existing_containers is None:
+                    old_positions = doc["CARLA-PROJECT"].get("CanvasPositions") or {}
+                    if isinstance(old_positions, dict):
+                        existing_containers = old_positions.get("Containers")
+                # Callers that do not pass container metadata (older save paths) must
+                # not silently erase the layout that is already in the file.
+                if extra_metadata is not None and "patchbay_containers" in extra_metadata:
+                    containers_value = extra_metadata["patchbay_containers"]
+                else:
+                    containers_value = existing_containers
+
                 c_attrs = {"infinite_canvas": "true"}
                 if extra_metadata:
                     if "bridge_plugins" in extra_metadata:
@@ -494,9 +518,11 @@ class CarlaJsonProjectHandler(BaseProjectHandler):
                         c_attrs["split_view_sizes"] = ",".join(str(s) for s in extra_metadata["split_view_sizes"])
 
                 canvas_pos_elem = {"@attributes": c_attrs, "Position": []}
-                if extra_metadata and "patchbay_containers" in extra_metadata and extra_metadata["patchbay_containers"]:
-                    canvas_pos_elem["Containers"] = extra_metadata["patchbay_containers"]
-                    doc["patchbay_containers"] = extra_metadata["patchbay_containers"]
+                if containers_value:
+                    canvas_pos_elem["Containers"] = containers_value
+                    doc["patchbay_containers"] = containers_value
+                else:
+                    doc.pop("patchbay_containers", None)
                 for p in positions:
                     name = str(p.get("name", "")).strip()
                     if not name:
