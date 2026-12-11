@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### 2026-12-11 — Autosaves keep the canvas layout
+
+- **fix(session)**: autosaves no longer drop layout containers (and split-view / bridge metadata). `ProjectSessionManager.create_autosave()` and `_sync_latest_autosave_positions()` wrote the canvas positions without `extra_metadata`, and `save_positions` rebuilds the `CanvasPositions` block from scratch, so every autosave had `patchbay_containers: None` and even erased containers from the file on a node move. Because startup prefers a newer autosave over the project file, recovering a session restored the nodes but not the group frames ("Piano"/"Violin" groups came back empty). Both writers now use `HostWindow.buildCanvasSaveMetadata()`, the same source manual saves use.
 
 ## [1.2.1] - 2026-11-11
 

@@ -1988,6 +1988,23 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
         self.setProperWindowTitle()
         QTimer.singleShot(1, self.slot_loadProjectNow)
 
+    def buildCanvasSaveMetadata(self):
+        """Frontend-only metadata that must ride along with every saved project file.
+
+        Autosaves and manual saves have to agree here or a recovery load comes back
+        with no layout containers (and no bridge/split state).
+        """
+        extra_meta = {}
+        is_split = hasattr(self, "tabSplit") and self.ui.tabWidget.indexOf(self.tabSplit) == self.ui.tabWidget.currentIndex()
+        extra_meta["split_view_enabled"] = is_split
+        if hasattr(self, "splitter"):
+            extra_meta["split_view_sizes"] = self.splitter.sizes()
+        if self.fWithCanvas:
+            extra_meta["patchbay_containers"] = patchcanvas.saveContainers()
+        extra_meta["bridge_plugins"] = list(getattr(self, "fBridgePlugins", []))
+        extra_meta["no_bridge_plugins"] = self._noBridgePluginNames()
+        return extra_meta
+
     def saveProjectNow(self):
         if not self.fProjectFilename:
             return qCritical("ERROR: saving project without filename set")
@@ -2007,16 +2024,7 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
             return
 
         positions = patchcanvas.saveGroupPositions() if self.fWithCanvas else []
-
-        extra_meta = {}
-        is_split = hasattr(self, "tabSplit") and self.ui.tabWidget.indexOf(self.tabSplit) == self.ui.tabWidget.currentIndex()
-        extra_meta["split_view_enabled"] = is_split
-        if hasattr(self, "splitter"):
-            extra_meta["split_view_sizes"] = self.splitter.sizes()
-        if self.fWithCanvas:
-            extra_meta["patchbay_containers"] = patchcanvas.saveContainers()
-        extra_meta["bridge_plugins"] = list(getattr(self, "fBridgePlugins", []))
-        extra_meta["no_bridge_plugins"] = self._noBridgePluginNames()
+        extra_meta = self.buildCanvasSaveMetadata()
 
         saved = storage_manager.finalize_from_backend_save(
             self.fProjectFilename, backend_save_target, positions, extra_metadata=extra_meta

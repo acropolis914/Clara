@@ -165,7 +165,10 @@ class ProjectSessionManager:
             from patchcanvas import patchcanvas
             positions = patchcanvas.saveGroupPositions() if getattr(self.host_window, "fWithCanvas", False) else []
 
-            if storage_manager.finalize_from_backend_save(tmp_file, backend_target, positions) is False:
+            if storage_manager.finalize_from_backend_save(
+                tmp_file, backend_target, positions,
+                extra_metadata=self.host_window.buildCanvasSaveMetadata(),
+            ) is False:
                 self._remove_if_exists(tmp_file)
                 return None
 
@@ -204,7 +207,10 @@ class ProjectSessionManager:
             try:
                 from patchcanvas import patchcanvas
                 positions = patchcanvas.saveGroupPositions()
-                storage_manager.save_canvas_positions(target_file, positions)
+                storage_manager.save_canvas_positions(
+                    target_file, positions,
+                    extra_metadata=self.host_window.buildCanvasSaveMetadata(),
+                )
             except Exception as e:
                 log_carla(f"ProjectSessionManager::_sync_latest_autosave_positions failed: {e}", level="debug")
         else:
