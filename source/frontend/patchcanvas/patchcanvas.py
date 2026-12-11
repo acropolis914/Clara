@@ -527,16 +527,13 @@ def addGroup(
 
     if hasattr(canvas, "container_list"):
         for c in canvas.container_list:
-            for desc in list(c.m_standby_descriptors):
-                if c.matchesDescriptor(group_box, desc):
-                    c.addItem(group_box)
+            if c.bindStandby(group_box):
+                break
+        if group_dict.split and group_dict.widgets[1]:
+            sbox = group_dict.widgets[1]
+            for c in canvas.container_list:
+                if c.bindStandby(sbox):
                     break
-            if group_dict.split and group_dict.widgets[1]:
-                sbox = group_dict.widgets[1]
-                for desc in list(c.m_standby_descriptors):
-                    if c.matchesDescriptor(sbox, desc):
-                        c.addItem(sbox)
-                        break
 
     if options.eyecandy == EYECANDY_FULL and not options.auto_hide_groups:
         CanvasItemFX(group_box, True, False)
@@ -1149,15 +1146,9 @@ def setGroupAsPlugin(group_id, plugin_id, hasUI, hasInlineDisplay):
 
             if hasattr(canvas, "container_list"):
                 for c in canvas.container_list:
-                    for desc in list(c.m_standby_descriptors):
-                        if c.matchesDescriptor(group.widgets[0], desc):
-                            c.addItem(group.widgets[0])
-                            break
+                    c.bindStandby(group.widgets[0])
                     if group.split and group.widgets[1]:
-                        for desc in list(c.m_standby_descriptors):
-                            if c.matchesDescriptor(group.widgets[1], desc):
-                                c.addItem(group.widgets[1])
-                                break
+                        c.bindStandby(group.widgets[1])
             return
 
     qCritical(
@@ -2915,10 +2906,13 @@ def saveContainers():
     ret = []
     for c in getattr(canvas, "container_list", []):
         members = [c.getBoxDescriptor(b) for b in c.m_items]
-        # Include standby descriptors as well so offline clients stay in group
+        # Include standby descriptors as well so offline clients stay in group.
+        # Underscore keys are frontend bookkeeping (saved slot index) and must not
+        # reach the project file.
         for d in c.m_standby_descriptors:
-            if d not in members:
-                members.append(d)
+            clean = {k: v for k, v in d.items() if not str(k).startswith("_")}
+            if clean not in members:
+                members.append(clean)
 
         ret.append({
             "id": c.m_id,
@@ -2978,7 +2972,7 @@ def loadContainers(containers_data):
             container.m_color = QColor(c_info["color"])
             container.update()
 
-        for desc in members:
+        for member_index, desc in enumerate(members):
             matched = None
             for box in all_boxes:
                 if container.matchesDescriptor(box, desc):
@@ -2987,8 +2981,11 @@ def loadContainers(containers_data):
 
             if matched:
                 container.addItem(matched)
-            elif desc not in container.m_standby_descriptors:
-                container.m_standby_descriptors.append(desc)
+            elif not container.hasStandby(desc):
+                # Remember the slot so a node that connects late lands back in place.
+                stored = dict(desc)
+                stored["_index"] = member_index
+                container.m_standby_descriptors.append(stored)
 
         container.updateLayout()
 
@@ -3332,15 +3329,9 @@ def addGroupShell(name, pos, split, left_ports, right_ports, hide_unconnected=Fa
 
     if hasattr(canvas, "container_list"):
         for container in canvas.container_list:
-            for desc in list(container.m_standby_descriptors):
-                if container.matchesDescriptor(group_box, desc):
-                    container.addItem(group_box)
-                    break
+            container.bindStandby(group_box)
             if group_sbox is not None:
-                for desc in list(container.m_standby_descriptors):
-                    if container.matchesDescriptor(group_sbox, desc):
-                        container.addItem(group_sbox)
-                        break
+                container.bindStandby(group_sbox)
 
     return group_dict
 

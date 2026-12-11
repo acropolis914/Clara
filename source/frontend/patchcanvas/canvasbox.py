@@ -1692,8 +1692,12 @@ class CanvasBox(QGraphicsObject):
             event.ignore()
             return
 
-        canvas.last_z_value += 1
-        self.setZValue(canvas.last_z_value)
+        container = getattr(self, "_canvas_container", None)
+        if container is not None:
+            container.raiseMembers(self)
+        else:
+            canvas.last_z_value += 1
+            self.setZValue(canvas.last_z_value)
         ctrlDown = bool(event.modifiers() & Qt.ControlModifier)
 
         if event.button() == Qt.RightButton:

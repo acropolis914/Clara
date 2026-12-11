@@ -179,9 +179,30 @@ class CanvasContainer(QGraphicsObject):
             d for d in self.m_standby_descriptors if not self.matchesDescriptor(box, d)
         ]
         self.updateLayout()
+        # Dropping a node in brings the group forward as one plane.
+        self.raiseMembers(box)
+
+    def hasStandby(self, desc):
+        """True when this descriptor is already waiting for its node."""
+        def without_bookkeeping(d):
+            return {k: v for k, v in d.items() if not str(k).startswith("_")}
+        clean = without_bookkeeping(desc)
+        return any(without_bookkeeping(d) == clean for d in self.m_standby_descriptors)
+
+    def bindStandby(self, box):
+        """Re-attach a node that was offline at load, back at its saved index."""
+        for desc in list(self.m_standby_descriptors):
+            if not self.matchesDescriptor(box, desc):
+                continue
+            index = desc.get("_index") if isinstance(desc, dict) else None
+            self.m_standby_descriptors.remove(desc)
+            self.addItem(box, index)
+            return True
+        return False
 
     def removeItem(self, box, to_standby=False):
         if box in self.m_items:
+            index = self.m_items.index(box)
             self.m_items.remove(box)
             if box in self.m_item_offsets:
                 del self.m_item_offsets[box]
@@ -189,6 +210,7 @@ class CanvasContainer(QGraphicsObject):
                 delattr(box, "_canvas_container")
             if to_standby:
                 desc = self.getBoxDescriptor(box)
+                desc["_index"] = index
                 if desc not in self.m_standby_descriptors:
                     self.m_standby_descriptors.append(desc)
             self.updateLayout()
@@ -212,6 +234,7 @@ class CanvasContainer(QGraphicsObject):
             max(CONTAINER_HEADER_HEIGHT + CONTAINER_PADDING, rel_y),
         )
         self.updateLayout()
+        self.raiseMembers(box)
 
     def _canResize(self):
         """VBox/HBox size themselves from their members."""
@@ -446,7 +469,35 @@ class CanvasContainer(QGraphicsObject):
         self.setCursor(QCursor(Qt.ArrowCursor))
         super().hoverLeaveEvent(event)
 
+    def raiseMembers(self, focus=None):
+        """Keep a group on one plane: every member box raises together.
+
+        Containers stay at their constant backdrop z, so a raised group can never
+        paint its frame over another group's nodes. Members get consecutive z
+        values in layout order, with the clicked box last, so contents of two
+        groups never interleave.
+        """
+        scene = self.scene()
+        if scene is None:
+            return
+        boxes = [b for b in self.m_items if b is not None and b.scene() is scene]
+        if focus in boxes:
+            boxes.remove(focus)
+            boxes.append(focus)
+        for box in boxes:
+            canvas.last_z_value += 1
+            box.setZValue(canvas.last_z_value)
+        # Cables must end up above their boxes again after the raise.
+        for box in boxes:
+            reset = getattr(box, "resetLinesZValue", None)
+            if reset is not None:
+                reset()
+        self.update()
+
     def mousePressEvent(self, event):
+        # Interacting with the frame brings the whole group forward as a unit.
+        if event.button() == Qt.LeftButton:
+            self.raiseMembers()
         if event.button() == Qt.LeftButton:
             pos = event.pos()
             rect = self.boundingRect()

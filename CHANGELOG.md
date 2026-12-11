@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-11 — Group z-plane
+
+- **fix(canvas)**: a layout container now behaves as one z-plane. Clicking the frame or any member raises every member box together with consecutive z values in layout order (`CanvasContainer.raiseMembers()`), and the clicked node ends on top; cables are re-raised above their boxes afterwards. Previously membership had no z effect at all, so an old member could sit under a newer loose node that overlapped the group and contents of overlapping groups interleaved. Frames keep their constant backdrop z, so a raised group never paints its frame over another group's nodes. Adding a node to a group also brings the group forward.
+- **fix(canvas)**: container member order survives nodes that connect late. A member missing at load is kept as a standby descriptor that now remembers its saved slot (`_index`), and `CanvasContainer.bindStandby()` re-inserts the node at that index instead of appending it to the end; ungrouping remembers the slot too. The index is frontend bookkeeping and is stripped before the project is written.
+
 ### 2026-12-11 — Autosaves keep the canvas layout
 
 - **fix(session)**: autosaves no longer drop layout containers (and split-view / bridge metadata). `ProjectSessionManager.create_autosave()` and `_sync_latest_autosave_positions()` wrote the canvas positions without `extra_metadata`, and `save_positions` rebuilds the `CanvasPositions` block from scratch, so every autosave had `patchbay_containers: None` and even erased containers from the file on a node move. Because startup prefers a newer autosave over the project file, recovering a session restored the nodes but not the group frames ("Piano"/"Violin" groups came back empty). Both writers now use `HostWindow.buildCanvasSaveMetadata()`, the same source manual saves use.
