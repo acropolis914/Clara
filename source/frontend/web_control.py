@@ -218,10 +218,14 @@ class WebControl(QObject):
             readback = float(self.host.get_current_parameter_value(plugin_id, parameter_id))
             self._known[(plugin_id, parameter_id)] = readback
             self._pending_params[(plugin_id, parameter_id)] = readback
-            # Updates any open plugin edit dialog and the rack slot's editable
-            # controls; the rack's inline knobs do not listen to this signal, so
-            # they stay stale until redrawn (pre-existing behaviour).
+            # Updates any open plugin edit dialog, and refreshes the rack slot's
+            # inline parameter list so both frontends show the same value.
             self.host.ParameterValueChangedCallback.emit(plugin_id, parameter_id, readback)
+            item = self.host_window.getPluginItem(plugin_id)
+            widget = item.getWidget() if item is not None else None
+            sync = getattr(widget, "syncSliderValues", None)
+            if sync is not None:
+                sync()
         except Exception:
             pass
 
