@@ -212,3 +212,8 @@ PKGBUILD.local
 # Vendored Lucide icons are fetched locally (scripts/fetch-lucide.sh); the
 # loader falls back to theme icons when the files are absent.
 source/frontend/resources/lucide/
+
+# Web UI dev harness
+webui/node_modules/
+webui/dist/
+.venv-webui/

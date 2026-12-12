@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-13 — Web rack dev harness
+
+- **feat(web)**: optional Socket.IO control API in the host (`carla --web-control [PORT]`, default 8765) and a standalone Svelte 5 frontend in `webui/`. The server runs its asyncio/socket.io loop on a background thread but touches the host API only on the Qt GUI thread: commands arrive on a queue drained by a QTimer, and engine `ParameterValueChangedCallback` events are coalesced into ≤30 broadcasts/s. Multiple clients are supported and live: any edit is applied once and re-broadcast, so all tabs and the Qt rack stay in sync. First pass exposes a scrollable rack of parameter sliders, capped at 96 parameters per plugin.
+
 ### 2026-12-11 — Group z-plane
 
 - **fix(canvas)**: a layout container now behaves as one z-plane. Clicking the frame or any member raises every member box together with consecutive z values in layout order (`CanvasContainer.raiseMembers()`), and the clicked node ends on top; cables are re-raised above their boxes afterwards. Previously membership had no z effect at all, so an old member could sit under a newer loose node that overlapped the group and contents of overlapping groups interleaved. Frames keep their constant backdrop z, so a raised group never paints its frame over another group's nodes. Adding a node to a group also brings the group forward.

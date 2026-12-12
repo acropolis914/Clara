@@ -1074,6 +1074,16 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
 
         self.updateSessionStatusIndicators()
 
+        # Optional Socket.IO rack control API (dev harness for alternative UIs)
+        if getattr(gCarla, "web_control_port", None):
+            try:
+                from web_control import WebControl
+
+                self.fWebControl = WebControl(self, port=gCarla.web_control_port)
+                self.fWebControl.start()
+            except Exception as e:
+                logger.warning("APP", f"web control failed to start: {e}")
+
         # For NSM we wait for the open message
         if NSM_URL and host.nsmOK:
             host.nsm_ready(NSM_CALLBACK_INIT)
