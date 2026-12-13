@@ -20,12 +20,20 @@
 
 {#if !hidden}
   <section class="plugin" class:bypassed={!internal.active}>
-    <button class="head" onclick={() => (open = !open)}>
+    <div class="head" role="button" tabindex="0" onclick={() => (open = !open)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') open = !open; }}>
       <span class="chev">{open ? '▾' : '▸'}</span>
       <span class="name">{plugin.name}</span>
       <span class="meta">{plugin.type} · {plugin.params.length}</span>
-      <span class="power" class:on={internal.active}>{internal.active ? 'on' : 'off'}</span>
-    </button>
+      <button
+        class="power"
+        class:on={internal.active}
+        title={internal.active ? 'Click to bypass (power off)' : 'Click to enable'}
+        onclick={(event) => {
+          event.stopPropagation();
+          oninternal('active', internal.active ? 0 : 1);
+        }}
+      >{internal.active ? 'on' : 'off'}</button>
+    </div>
 
     {#if open}
       <div class="internal">

@@ -225,3 +225,18 @@ header .status {
   font-size: 11px;
   margin: 4px 0;
 }
+
+.plugin .power {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.plugin .power:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.plugin .power.on:hover {
+  border-color: #2d4436;
+}
