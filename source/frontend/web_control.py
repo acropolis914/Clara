@@ -14,6 +14,7 @@ coalesced and broadcast to every connected client.
 """
 
 import asyncio
+import os
 import queue
 import threading
 
@@ -32,6 +33,21 @@ FLUSH_MS = 33
 # Snapshot values are re-read at this rate so changes made in the Qt rack (which
 # do not come back through the engine callback) still reach the browser.
 POLL_MS = 250
+
+
+def find_webui_dir():
+    """Locate the built Svelte bundle, if any, to serve at the same address."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.environ.get("CLARA_WEBUI_DIR"),
+        os.path.join(here, "..", "..", "webui", "dist"),
+        os.path.join(here, "webui"),
+        "/usr/share/carla/webui",
+    ]
+    for path in candidates:
+        if path and os.path.isfile(os.path.join(path, "index.html")):
+            return os.path.abspath(path)
+    return None
 
 
 class WebControl(QObject):
@@ -128,6 +144,23 @@ class WebControl(QObject):
         sio.on("internal", self._on_internal)
         self._sio = sio
         self._app = app
+
+        ui_dir = find_webui_dir()
+        if ui_dir is not None:
+            index_file = os.path.join(ui_dir, "index.html")
+            assets_dir = os.path.join(ui_dir, "assets")
+            app.router.add_get("/", lambda request: web.FileResponse(index_file))
+            if os.path.isdir(assets_dir):
+                app.router.add_static("/assets", assets_dir)
+            favicon = os.path.join(ui_dir, "favicon.svg")
+            if os.path.isfile(favicon):
+                app.router.add_get("/favicon.svg", lambda request: web.FileResponse(favicon))
+        else:
+            app.router.add_get("/", lambda request: web.Response(
+                text="Clara web rack: UI bundle not found. Run `pnpm build` in webui/ "
+                     "(or `pnpm dev` and open :5173).",
+                content_type="text/plain",
+            ))
 
         runner = web.AppRunner(app)
         loop.run_until_complete(runner.setup())
