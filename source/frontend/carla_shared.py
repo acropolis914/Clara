@@ -963,9 +963,9 @@ def handleInitialCommandLineArguments(file):
     parser.add_argument("--autoload-lastsave", "--autoload-last-save", "--load-autosave",
                         action="store_true", default=False,
                         help="Autoload most recent saved project without prompting.")
-    parser.add_argument("--web-control", nargs="?", const=8765, type=int, default=None,
+    parser.add_argument("--web-control", nargs="?", const=11111, type=int, default=None,
                         metavar="PORT",
-                        help="Serve the Socket.IO rack control API on 127.0.0.1:PORT (default 8765).")
+                        help="Serve the Socket.IO rack control API on 127.0.0.1:PORT (default 11111).")
     parser.add_argument("--hidden", "--start-hidden",
                         action="store_true", default=False,
                         help="Start minimized/hidden to system tray.")
@@ -1014,7 +1014,7 @@ def handleInitialCommandLineArguments(file):
         print(f"  {yellow}--console-log{reset}          Force-enable colored terminal console output")
         print(f"  {yellow}--no-console-log{reset}       Disable terminal console output entirely")
         print(f"  {yellow}--autoload-lastsave{reset}    Automatically restore the most recently saved session on launch")
-        print(f"  {yellow}--web-control{reset} [{cyan}PORT{reset}]    Serve the Socket.IO rack control API on 127.0.0.1:PORT (default 8765)")
+        print(f"  {yellow}--web-control{reset} [{cyan}PORT{reset}]    Serve the Socket.IO rack control API on 127.0.0.1:PORT (default 11111)")
         print(f"  {yellow}--hidden{reset}               Start application hidden/minimized to the system tray")
         print(f"  {yellow}--cnprefix{reset} {cyan}PREFIX{reset}      Set client name prefix when running in multi-client mode")
         if isinstance(gCarla.nogui, bool):

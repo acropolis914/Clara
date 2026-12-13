@@ -1074,15 +1074,8 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
 
         self.updateSessionStatusIndicators()
 
-        # Optional Socket.IO rack control API (dev harness for alternative UIs)
-        if getattr(gCarla, "web_control_port", None):
-            try:
-                from web_control import WebControl
-
-                self.fWebControl = WebControl(self, port=gCarla.web_control_port)
-                self.fWebControl.start()
-            except Exception as e:
-                logger.warning("APP", f"web control failed to start: {e}")
+        # Socket.IO rack control API (driven by the WEB status-bar chip)
+        self._initWebControl()
 
         # For NSM we wait for the open message
         if NSM_URL and host.nsmOK:
@@ -1097,6 +1090,93 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
             if not self.host.isPlugin:
                 QTimer.singleShot(1500, self.startStartupPluginScanner)
             QTimer.singleShot(400, self._prewarmSettingsDialog)
+
+    # --------------------------------------------------------------------------------------------------------
+    # Web rack server (Socket.IO bridge for alternative frontends)
+
+    def _webControlSettings(self):
+        from utils import QSafeSettings
+
+        return QSafeSettings("falkTX", "Carla2")
+
+    def _webControlTarget(self):
+        settings = self._webControlSettings()
+        host = str(settings.value("WebControl/Host", "127.0.0.1", str) or "127.0.0.1")
+        try:
+            port = int(settings.value("WebControl/Port", 11111, int))
+        except (TypeError, ValueError):
+            port = 11111
+        cli_port = getattr(gCarla, "web_control_port", None)
+        if cli_port:
+            port = int(cli_port)
+        return host, port
+
+    def _webControlRunning(self):
+        control = getattr(self, "fWebControl", None)
+        return bool(control is not None and control.is_running())
+
+    def _startWebControl(self, host, port):
+        try:
+            from web_control import WebControl
+
+            if getattr(self, "fWebControl", None) is None:
+                self.fWebControl = WebControl(self, host=host, port=port)
+                self.fWebControl.start()
+            else:
+                self.fWebControl.restart(host=host, port=port)
+
+            settings = self._webControlSettings()
+            settings.setValue("WebControl/Enabled", True)
+            settings.setValue("WebControl/Host", host)
+            settings.setValue("WebControl/Port", int(port))
+            self._updateWebControlChip()
+            # The server thread sets its running flag right after the socket is
+            # bound, so refresh the chip once it is definitely up.
+            from qt_compat import QTimer
+
+            QTimer.singleShot(600, self._updateWebControlChip)
+            return None
+        except Exception as e:
+            logger.warning("APP", f"web control failed to start: {e}")
+            self._updateWebControlChip()
+            return str(e)
+
+    def _stopWebControl(self):
+        control = getattr(self, "fWebControl", None)
+        if control is not None:
+            control.stop()
+        self._webControlSettings().setValue("WebControl/Enabled", False)
+        self._updateWebControlChip()
+
+    def _initWebControl(self):
+        settings = self._webControlSettings()
+        cli_port = getattr(gCarla, "web_control_port", None)
+        enabled = bool(cli_port) or bool(settings.value("WebControl/Enabled", False, bool))
+        self.fWebControl = None
+        if enabled:
+            host, port = self._webControlTarget()
+            self._startWebControl(host, port)
+        else:
+            self._updateWebControlChip()
+
+    def _updateWebControlChip(self):
+        chip = getattr(self, "_lblWebControl", None)
+        if chip is None:
+            return
+        if self._webControlRunning():
+            host, port = self._webControlTarget()
+            chip.setText("WEB %s:%d" % (host, port))
+            chip.setToolTip("Web rack server running on http://%s:%d\nClick to change or restart" % (host, port))
+        else:
+            chip.setText("WEB off")
+            chip.setToolTip("Web rack server is off. Click to start it.")
+
+    def _openWebControlDialog(self):
+        from web_control_dialog import WebControlDialog
+
+        dialog = WebControlDialog(self, self)
+        dialog.exec()
+        self._updateWebControlChip()
 
     # --------------------------------------------------------------------------------------------------------
     # Manage visibility state, needed for NSM
@@ -2492,6 +2572,23 @@ class HostWindow(ControlMixin, RewireFlowMixin, EventsMixin, MiniCanvasMixin, Ca
             xrun_chip.hide()
             xrun_chip.deleteLater()
             self.ui.b_xruns = new_chip
+
+        # WEB chip: shows the Socket.IO rack address, click to configure/restart
+        web_chip = getattr(self, "_lblWebControl", None)
+        if web_chip is None or web_chip.parentWidget() is not self.ui.tw_statusbar:
+            web_chip = _ClickableStatusLabel(self._openWebControlDialog, self.ui.tw_statusbar)
+            web_chip.setObjectName("label_web_control")
+            web_chip.setStyleSheet(
+                "font-family: 'JetBrains Mono', monospace; font-size: 11px;")
+            bar_lay = self.ui.tw_statusbar.layout()
+            xruns = getattr(self.ui, "b_xruns", None)
+            idx = bar_lay.indexOf(xruns) if (bar_lay is not None and xruns is not None) else -1
+            if bar_lay is not None and idx >= 0:
+                bar_lay.insertWidget(idx, web_chip)
+            elif bar_lay is not None:
+                bar_lay.addWidget(web_chip)
+            self._lblWebControl = web_chip
+        self._updateWebControlChip()
 
         autosave = getattr(self, "label_autosave_status", None)
         if autosave is not None and not autosave.text():

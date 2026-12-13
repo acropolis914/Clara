@@ -151,3 +151,77 @@ input[type='range'] {
   accent-color: var(--accent);
   margin: 0;
 }
+
+header .search {
+  flex: 1;
+  min-width: 120px;
+  max-width: 420px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+header .search:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+header .toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+header .toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+header .count,
+header .status {
+  white-space: nowrap;
+}
+
+.plugin .power {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.plugin .power.on {
+  color: #7ee787;
+  border-color: #2d4436;
+}
+
+.plugin.bypassed .name {
+  color: var(--muted);
+}
+
+.internal {
+  padding: 2px 10px 6px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+}
+
+.internal-row .label {
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.nomatch {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 4px 0;
+}

@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### 2026-12-13 — Web rack dev harness
 
+- **feat(web)**: the WEB chip in the status bar shows the Socket.IO address and opens a modal to start/stop/restart the server with an editable address and port (default `127.0.0.1:11111`); the choice persists and auto-starts on the next launch. The server can now be rebound without restarting Clara.
+- **feat(web)**: each plugin card exposes Volume, Wet and Bypass sliders (internal parameters) under the header, and the header has a plugin/parameter search plus an "Active only" switch.
+
 - **feat(web)**: optional Socket.IO control API in the host (`carla --web-control [PORT]`, default 8765) and a standalone Svelte 5 frontend in `webui/`. The server runs its asyncio/socket.io loop on a background thread but touches the host API only on the Qt GUI thread: commands arrive on a queue drained by a QTimer, and engine `ParameterValueChangedCallback` events are coalesced into ≤30 broadcasts/s. Multiple clients are supported and live: any edit is applied once and re-broadcast, so all tabs and the Qt rack stay in sync. First pass exposes a scrollable rack of parameter sliders, capped at 96 parameters per plugin.
 
 ### 2026-12-11 — Group z-plane

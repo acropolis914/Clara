@@ -9,7 +9,7 @@ happens on the Qt GUI thread (ADR-001). Commands arrive on a queue and are
 drained by a QTimer; parameter changes coming back from the engine are
 coalesced and broadcast to every connected client.
 
-    carla --web-control            # 127.0.0.1:8765
+    carla --web-control            # 127.0.0.1:11111
     carla --web-control 9000       # custom port
 """
 
@@ -21,8 +21,9 @@ import socketio
 from aiohttp import web
 
 from qt_compat import QObject, QTimer
+from carla_backend import PARAMETER_ACTIVE, PARAMETER_DRYWET, PARAMETER_VOLUME
 
-DEFAULT_PORT = 8765
+DEFAULT_PORT = 11111
 # One snapshot per plugin is capped so a 900-parameter sfizz instance does not
 # stall the first paint of the dev UI.
 MAX_PARAMS_PER_PLUGIN = 96
@@ -50,22 +51,19 @@ class WebControl(QObject):
         # the poll below because the engine does not echo programmatic parameter
         # sets back through ParameterValueChangedCallback.
         self._known = {}
+        self._known_internal = {}
         self._poll_keys = []
+        self._known_internal = {}
+        self._pending_internal = {}
 
-        self._sio = socketio.AsyncServer(
-            async_mode="aiohttp",
-            cors_allowed_origins="*",
-            logger=False,
-            engineio_logger=False,
-        )
-        self._app = web.Application()
-        self._sio.attach(self._app)
-        self._sio.on("connect", self._on_connect)
-        self._sio.on("disconnect", self._on_disconnect)
-        self._sio.on("rack", self._on_rack)
-        self._sio.on("set", self._on_set)
+        # The socket server and aiohttp app are created inside the server thread:
+        # both bind to the running event loop, so a restart needs fresh objects.
+        self._sio = None
+        self._app = None
 
         self._thread = None
+        self._running = False
+        self._signals_connected = False
         self._timer = QTimer(self)
         self._timer.setInterval(FLUSH_MS)
         self._timer.timeout.connect(self._drain)
@@ -75,12 +73,29 @@ class WebControl(QObject):
 
     # -- lifecycle -------------------------------------------------------
 
+    def is_running(self):
+        return bool(self._running)
+
+    def restart(self, host=None, port=None):
+        """Rebind the server to a new address without restarting the app."""
+        if host:
+            self.address = host
+        if port:
+            self.port = int(port)
+        self.stop()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+        self.start()
+
     def start(self):
         if self._thread is not None:
             return
-        self.host.ParameterValueChangedCallback.connect(self._queue_param_change)
-        self.host.PluginAddedCallback.connect(self._queue_snapshot)
-        self.host.PluginRemovedCallback.connect(self._queue_snapshot)
+        if not self._signals_connected:
+            self._signals_connected = True
+            self.host.ParameterValueChangedCallback.connect(self._queue_param_change)
+            self.host.PluginAddedCallback.connect(self._queue_snapshot)
+            self.host.PluginRemovedCallback.connect(self._queue_snapshot)
         self._thread = threading.Thread(target=self._run_server, name="clara-web-control", daemon=True)
         self._thread.start()
         self._timer.start()
@@ -97,19 +112,38 @@ class WebControl(QObject):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         self._loop = loop
-        runner = web.AppRunner(self._app)
+
+        sio = socketio.AsyncServer(
+            async_mode="aiohttp",
+            cors_allowed_origins="*",
+            logger=False,
+            engineio_logger=False,
+        )
+        app = web.Application()
+        sio.attach(app)
+        sio.on("connect", self._on_connect)
+        sio.on("disconnect", self._on_disconnect)
+        sio.on("rack", self._on_rack)
+        sio.on("set", self._on_set)
+        sio.on("internal", self._on_internal)
+        self._sio = sio
+        self._app = app
+
+        runner = web.AppRunner(app)
         loop.run_until_complete(runner.setup())
         site = web.TCPSite(runner, self.address, self.port)
         loop.run_until_complete(site.start())
         print("WebControl: listening on http://%s:%d" % (self.address, self.port))
         try:
+            self._running = True
             loop.run_forever()
         finally:
+            self._running = False
             loop.run_until_complete(runner.cleanup())
 
     def _emit_to(self, sid, event, payload):
         loop = self._loop
-        if loop is None or sid is None:
+        if loop is None or self._sio is None or sid is None:
             return
         try:
             asyncio.run_coroutine_threadsafe(self._sio.emit(event, payload, to=sid), loop)
@@ -118,7 +152,7 @@ class WebControl(QObject):
 
     def _emit(self, event, payload):
         loop = self._loop
-        if loop is None:
+        if loop is None or self._sio is None:
             return
         try:
             asyncio.run_coroutine_threadsafe(self._sio.emit(event, payload), loop)
@@ -138,6 +172,9 @@ class WebControl(QObject):
 
     async def _on_set(self, sid, data):
         self._inbox.put(("set", data))
+
+    async def _on_internal(self, sid, data):
+        self._inbox.put(("set_internal", data))
 
     # -- engine callbacks (GUI thread) -----------------------------------
 
@@ -167,6 +204,16 @@ class WebControl(QObject):
                 self._emit_to(item[1], "rack", self._build_snapshot())
             elif kind == "set":
                 self._apply_set(item[1])
+            elif kind == "set_internal":
+                self._apply_internal(item[1])
+
+        if self._pending_internal:
+            changes = [
+                dict(values, plugin=plugin_id)
+                for plugin_id, values in self._pending_internal.items()
+            ]
+            self._pending_internal.clear()
+            self._emit("internal", changes)
 
         if self._pending_params:
             changes = [
@@ -196,6 +243,12 @@ class WebControl(QObject):
         if changed:
             self._known.update(changed)
             self._pending_params.update(changed)
+
+        for plugin_id in range(self._plugin_count()):
+            current = self._internal_values(plugin_id)
+            if self._known_internal.get(plugin_id) != current:
+                self._known_internal[plugin_id] = current
+                self._pending_internal[plugin_id] = current
 
     def _plugin_count(self):
         return int(self.host.get_current_plugin_count())
@@ -229,19 +282,57 @@ class WebControl(QObject):
         except Exception:
             pass
 
+    def _apply_internal(self, data):
+        try:
+            plugin_id = int(data["plugin"])
+            key = str(data["key"])
+            value = float(data["value"])
+        except (KeyError, TypeError, ValueError):
+            return
+        if not (0 <= plugin_id < self._plugin_count()):
+            return
+        try:
+            if key == "volume":
+                self.host.set_volume(plugin_id, max(0.0, value))
+            elif key == "drywet":
+                self.host.set_drywet(plugin_id, max(0.0, min(1.0, value)))
+            elif key == "active":
+                self.host.set_active(plugin_id, value >= 0.5)
+            else:
+                return
+        except Exception:
+            return
+        self._queue_internal(plugin_id)
+
+    def _internal_values(self, plugin_id):
+        return {
+            "volume": float(self.host.get_internal_parameter_value(plugin_id, PARAMETER_VOLUME)),
+            "drywet": float(self.host.get_internal_parameter_value(plugin_id, PARAMETER_DRYWET)),
+            "active": bool(self.host.get_internal_parameter_value(plugin_id, PARAMETER_ACTIVE) >= 0.5),
+        }
+
+    def _queue_internal(self, plugin_id):
+        values = self._internal_values(plugin_id)
+        self._known_internal[plugin_id] = values
+        self._pending_internal[plugin_id] = values
+
     # -- snapshot --------------------------------------------------------
 
     def _build_snapshot(self):
         self._known = {}
+        self._known_internal = {}
         self._poll_keys = []
         plugins = []
         for plugin_id in range(self._plugin_count()):
             info = self.host.get_plugin_info(plugin_id)
+            internal = self._internal_values(plugin_id)
+            self._known_internal[plugin_id] = internal
             entry = {
                 "id": plugin_id,
                 "name": info.get("name") or ("Plugin %d" % plugin_id),
                 "type": info.get("type", ""),
-                "active": bool(self.host.get_internal_parameter_value(plugin_id, 1) >= 0.5),
+                "active": internal["active"],
+                "internal": internal,
                 "params": [],
             }
             parameter_count = self.host.get_parameter_count(plugin_id)
