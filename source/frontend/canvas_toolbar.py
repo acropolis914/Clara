@@ -224,6 +224,17 @@ class CanvasToolBarOverlay(QFrame):
         self.btnSnap.clicked.connect(self._slot_toggleSnap)
         layout.addWidget(self.btnSnap)
 
+        # X-ray Mode Toggle: wireframes of occluded nodes/groups on top
+        self.btnXray = CanvasToolButton("", self)
+        self.btnXray.setToolTip(
+            "Toggle X-ray mode\nDraws wireframes on top for nodes and groups\nthat are partially or fully occluded"
+        )
+        self.btnXray.setFont(font)
+        self.btnXray.setFixedSize(28, 28)
+        self.btnXray.setCheckable(True)
+        self.btnXray.clicked.connect(self._slot_toggleXray)
+        layout.addWidget(self.btnXray)
+
         add_sep()
 
         # Signal / Event Flow Animation Toggle
@@ -270,6 +281,7 @@ class CanvasToolBarOverlay(QFrame):
             (self.btnFit, self.icon_fit),
             (self.btnGrid, self.icon_grid),
             (self.btnSnap, self.icon_snap),
+            (self.btnXray, "eye"),
             (self.btnSignalFlow, self.icon_flow),
             (self.btnHelp, self.icon_help),
         ):
@@ -333,6 +345,12 @@ class CanvasToolBarOverlay(QFrame):
         new_state = not getattr(patchcanvas.options, "snap_enabled", True)
         patchcanvas.options.snap_enabled = new_state
         self.btnSnap.setChecked(new_state)
+
+    def _slot_toggleXray(self):
+        enabled = self.btnXray.isChecked()
+        scene = self.graphicsView.scene()
+        if scene and hasattr(scene, "set_xray_enabled"):
+            scene.set_xray_enabled(enabled)
 
     def _slot_toggleSignalFlow(self):
         from patchcanvas import signalflow

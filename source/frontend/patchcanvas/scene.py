@@ -15,6 +15,7 @@ from qt_compat import (
     Qt,
     QColor,
     QBrush,
+    QPainter,
     QPen,
     QPointF,
     QRectF,
@@ -91,6 +92,13 @@ class PatchScene(QGraphicsScene):
 
         self.setItemIndexMethod(QGraphicsScene.NoIndex)
         self.selectionChanged.connect(self.slot_selectionChanged)
+
+        # X-ray overlay: wireframes of occluded nodes/groups painted on top.
+        self.m_xray_enabled = False
+        self.m_xray_signature = None
+        self.m_xray_timer = QTimer(self)
+        self.m_xray_timer.setInterval(50)
+        self.m_xray_timer.timeout.connect(self._slot_xrayTick)
 
     def getDevicePixelRatioF(self):
         if QT_VERSION < 0x50600:
@@ -216,6 +224,134 @@ class PatchScene(QGraphicsScene):
         dot_pen.setCapStyle(Qt.RoundCap)
         painter.setPen(dot_pen)
         painter.drawPoints(points)
+
+    def set_xray_enabled(self, enabled):
+        self.m_xray_enabled = bool(enabled)
+        self.m_xray_signature = None
+        if self.m_xray_enabled:
+            self.m_xray_timer.start()
+        else:
+            self.m_xray_timer.stop()
+        self.update()
+
+    def _xray_items(self):
+        boxes = []
+        for group in canvas.group_list:
+            for widget in group.widgets:
+                if widget is not None and widget.isVisible():
+                    boxes.append(widget)
+        containers = []
+        for container in getattr(canvas, "container_list", []):
+            if container is not None and container.isVisible():
+                containers.append(container)
+        return boxes, containers
+
+    def _slot_xrayTick(self):
+        boxes, containers = self._xray_items()
+        signature = []
+        for box in boxes:
+            signature.append((box.x(), box.y(), box.p_width, box.p_height, box.zValue()))
+        for container in containers:
+            signature.append((
+                container.pos().x(),
+                container.pos().y(),
+                container.m_width,
+                container.boundingRect().height(),
+                container.zValue(),
+                getattr(container, "m_collapsed", False),
+            ))
+        signature = tuple(signature)
+        if signature != self.m_xray_signature:
+            self.m_xray_signature = signature
+            self.update()
+
+    def drawForeground(self, painter, exposed):
+        if not self.m_xray_enabled or getattr(canvas, "minimap_rendering", False):
+            return
+
+        boxes, containers = self._xray_items()
+        entries = []
+        for box in boxes:
+            try:
+                rect = box.mapRectToScene(box.boundingRect())
+            except RuntimeError:
+                continue
+            entries.append((box, rect, box.zValue(), None, False))
+        for container in containers:
+            try:
+                rect = container.mapRectToScene(container.boundingRect())
+            except RuntimeError:
+                continue
+            members = {id(item) for item in getattr(container, "m_items", [])}
+            entries.append((container, rect, container.zValue(), members, True))
+
+        scale = self.getScaleFactor()
+        if scale <= 0.001:
+            scale = 1.0
+
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setBrush(Qt.NoBrush)
+
+        for item, rect, z, members, is_container in entries:
+            if not rect.intersects(exposed):
+                continue
+            occluded = False
+            for other, other_rect, other_z, _other_members, other_is_container in entries:
+                if other is item or other_z <= z:
+                    continue
+                # A group's own members sit above its frame and must not count.
+                if is_container and not other_is_container and id(other) in members:
+                    continue
+                if other_rect.intersects(rect):
+                    occluded = True
+                    break
+            if occluded:
+                self._paint_xray_wireframe(painter, item, rect, scale, is_container)
+
+        painter.restore()
+
+    def _paint_xray_wireframe(self, painter, item, rect, scale, is_container):
+        from .canvascontainer import CONTAINER_HEADER_HEIGHT
+
+        color = getattr(item, "m_color", None) if is_container else getattr(item, "m_custom_color", None)
+        color = QColor(color) if color is not None else QColor(canvas.theme.color_accent)
+        color.setAlpha(235)
+
+        if is_container:
+            radius = 8.0
+            header_h = CONTAINER_HEADER_HEIGHT
+            title = getattr(item, "m_title", "")
+        else:
+            radius = options.node_radius if getattr(options, "rounded_nodes", False) else 3.0
+            header_h = canvas.theme.box_header_height
+            if getattr(item, "m_plugin_id", -1) >= 0:
+                header_h += 22.0
+            title = getattr(item, "m_group_name", "")
+
+        pen = QPen(color)
+        pen.setWidthF(max(1.2, 1.6 / scale))
+        pen.setStyle(Qt.DashLine)
+        painter.setPen(pen)
+        painter.drawRoundedRect(rect, radius, radius)
+
+        if rect.height() > header_h + 2.0:
+            sep_pen = QPen(color)
+            sep_pen.setWidthF(max(1.0, 1.0 / scale))
+            painter.setPen(sep_pen)
+            painter.drawLine(
+                QPointF(rect.left(), rect.top() + header_h),
+                QPointF(rect.right(), rect.top() + header_h),
+            )
+
+        if title:
+            font = painter.font()
+            font.setPixelSize(max(8, int(round(header_h * (0.55 if is_container else 0.62)))))
+            font.setBold(True)
+            painter.setFont(font)
+            painter.setPen(QPen(color))
+            text_rect = QRectF(rect.left() + 8.0, rect.top(), max(0.0, rect.width() - 16.0), header_h)
+            painter.drawText(text_rect, int(Qt.AlignVCenter | Qt.AlignLeft), title)
 
     def zoom_fit(self):
         min_x = min_y = max_x = max_y = None

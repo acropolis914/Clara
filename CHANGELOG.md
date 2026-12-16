@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-17 — Patchbay x-ray mode
+
+- **feat(patchbay)**: new **X-ray** toggle button (eye icon) in the left canvas toolbar. While enabled, nodes and groups that are partially or fully occluded by higher-z nodes/groups get a dashed wireframe (outline, header separator, title, in the item's accent colour) painted on top of everything via `PatchScene.drawForeground`. A 50 ms change check refreshes the overlay while nodes or groups move, and it is skipped for the minimap render.
+- **test(patchbay)**: `test_patchcanvas_qt.py` renders an occluded node with and without x-ray and asserts the overlay is painted.
+
 ### 2026-12-16 — Patchbay cable cleanup and group layering
 
 - **fix(patchbay)**: removing a port or a group now prunes every connection referencing it (`removePort`/`removeGroup` call `pruneConnectionsForPort`/`pruneConnectionsForGroup`). Cables no longer linger after a sudden device loss (e.g. suspend/resume) when the engine tears down ports or groups before the connection callbacks arrive.

@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend"))
 
 try:
-    from qt_compat import QApplication, QGraphicsView
+    from qt_compat import QApplication, QGraphicsView, QImage, QPainter, QRectF
 except ImportError:
     print("patchcanvas_qt: skipped (no PyQt)")
     sys.exit(0)
@@ -117,11 +117,35 @@ def test_group_raises_as_one_node():
     _scene.removeItem(container)
 
 
+def test_xray_paints_occluded_wireframe():
+    reset()
+    a = add_group("A", 1)
+    b = add_group("B", 2)
+    a.setPos(100, 100)
+    b.setPos(140, 120)
+    b.setZValue(a.zValue() + 5)
+
+    def render(enabled):
+        _scene.set_xray_enabled(enabled)
+        image = QImage(600, 400, QImage.Format_ARGB32)
+        image.fill(0)
+        painter = QPainter(image)
+        _scene.render(painter, QRectF(0, 0, 600, 400), QRectF(0, 0, 600, 400))
+        painter.end()
+        return image
+
+    plain = render(False)
+    xray = render(True)
+    _scene.set_xray_enabled(False)
+    assert plain != xray, "xray mode did not paint an overlay for the occluded node"
+
+
 def main():
     test_remove_port_prunes_cables()
     test_remove_group_prunes_cables()
     test_disconnect_after_ports_gone()
     test_group_raises_as_one_node()
+    test_xray_paints_occluded_wireframe()
     print("patchcanvas_qt: all checks passed")
 
 
