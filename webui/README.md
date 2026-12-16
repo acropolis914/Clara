@@ -1,8 +1,9 @@
 # Clara web rack (dev harness)
 
-A throwaway alternative frontend for the Clara rack: Socket.IO client in
-Svelte 5, plain VBox of plugin cards with sliders. Not part of the shipped
-build and not a replacement for the Qt UI.
+An alternative frontend for the Clara rack and patchbay: Socket.IO client in
+Svelte 5, plugin cards for parameters, and an interactive node graph
+([Svelte Flow](https://svelteflow.dev)) for the patchbay. Not part of the
+shipped build and not a replacement for the Qt UI.
 
 ## Run
 
@@ -12,14 +13,16 @@ python3 -m venv --system-site-packages .venv-webui
 .venv-webui/bin/pip install python-socketio aiohttp
 
 # 2. start Clara with the control API (from the repo root)
-.venv-webui/bin/python source/frontend/carla --web-control        # :8765
+python3 source/frontend/carla --web-control                       # :11111
 
-# 3. start the UI
+# 3. start the UI with hot reload
 cd webui && pnpm install && pnpm dev                               # :5173
 ```
 
-Open <http://localhost:5173>. Any number of browser tabs can connect at once;
-all of them receive engine-driven parameter changes and each other's edits.
+Open <http://localhost:5173>. Without the dev server, Clara serves the built
+bundle itself at <http://127.0.0.1:11111> (`pnpm build` in `webui/` first).
+Any number of browser tabs can connect at once; all of them receive
+engine-driven changes and each other's edits.
 
 ## Protocol
 
@@ -29,9 +32,22 @@ all of them receive engine-driven parameter changes and each other's edits.
 |---|---|---|
 | client → host | `rack` | – (request a full snapshot) |
 | client → host | `set` | `{plugin, param, value}` |
-| host → client | `rack` | `{plugins: [{id, name, type, active, params: [{i, name, min, max, def, value}]}], maxParams}` |
+| client → host | `internal` | `{plugin, key: "volume"\|"drywet"\|"active", value}` |
+| client → host | `patchbay` | – (request the graph snapshot) |
+| client → host | `patchbay_move` | `{group, side, x, y}` |
+| client → host | `patchbay_connect` | `{out_group, out_port, in_group, in_port}` |
+| client → host | `patchbay_disconnect` | `{connection}` |
+| host → client | `rack` | `{plugins: [{id, name, type, active, internal, params: [{i, name, min, max, def, step, value}]}], maxParams}` |
 | host → client | `params` | `[{plugin, param, value}, ...]` (coalesced, ≤30/s) |
+| host → client | `internal` | `[{plugin, volume, drywet, active}, ...]` |
+| host → client | `patchbay` | `{boxes, connections, containers}` |
 
-The snapshot caps parameters per plugin (`MAX_PARAMS_PER_PLUGIN` in
+`patchbay` boxes carry canvas scene coordinates, perspective ports
+(`mode` 1 input / 2 output, `type` 1 audio / 2–3 MIDI / 4 parameter), the
+owning `plugin` id and its `internal` values; `containers` are the Qt layout
+groups (`{id, title, x, y, w, h, color}`). The graph is polled on the GUI
+thread and only broadcast when it changes.
+
+The rack snapshot caps parameters per plugin (`MAX_PARAMS_PER_PLUGIN` in
 `source/frontend/web_control.py`) so a big sfizz/LSP instance does not stall
 first paint.

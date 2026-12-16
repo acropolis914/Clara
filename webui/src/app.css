@@ -240,3 +240,51 @@ header .status {
 .plugin .power.on:hover {
   border-color: #2d4436;
 }
+
+
+header .views {
+  display: inline-flex;
+  gap: 2px;
+  align-self: center;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+header .views button {
+  border: 0;
+  border-radius: 3px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+header .views button:hover {
+  color: var(--text);
+}
+
+header .views button.active {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+header .hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+main.flow-view {
+  padding: 8px;
+  overflow: hidden;
+  display: flex;
+  min-height: 0;
+}

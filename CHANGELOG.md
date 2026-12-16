@@ -19,6 +19,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-16 — Web patchbay
+
+- **feat(web)**: the web UI now has a **Patchbay** tab built on Svelte Flow (`@xyflow/svelte`): nodes mirror the Qt canvas groups with their ports and cables, live-synced in both directions. Ports are colour-coded by type (audio/MIDI/parameter); drag from an output handle to an input handle to connect, select a cable and press Backspace to cut it, and drag nodes to reposition them (`patchbay_connect` / `patchbay_disconnect` / `patchbay_move`, all applied on the Qt GUI thread). Layout containers from the Qt patchbay are drawn as labelled group frames behind their members.
+- **feat(web)**: every plugin node in the patchbay carries an on/off bypass switch plus Volume and Wet sliders, fed by the same internal-parameter events as the rack cards; edits propagate to the Qt rack and every connected browser.
+- **feat(web)**: `internal` socket event for volume/wet/active, and the patchbay snapshot now includes each group's canvas geometry, plugin id, internal values and container list.
+
 ### 2026-12-13 — Web rack dev harness
 
 - **feat(web)**: the WEB chip in the status bar shows the Socket.IO address and opens a modal to start/stop/restart the server with an editable address and port (default `127.0.0.1:11111`); the choice persists and auto-starts on the next launch. The server can now be rebound without restarting Clara.

@@ -71,6 +71,8 @@ class WebControl(QObject):
         self._poll_keys = []
         self._known_internal = {}
         self._pending_internal = {}
+        self._known_patchbay = None
+        self._pending_patchbay = None
 
         # The socket server and aiohttp app are created inside the server thread:
         # both bind to the running event loop, so a restart needs fresh objects.
@@ -142,6 +144,10 @@ class WebControl(QObject):
         sio.on("rack", self._on_rack)
         sio.on("set", self._on_set)
         sio.on("internal", self._on_internal)
+        sio.on("patchbay", self._on_patchbay)
+        sio.on("patchbay_move", self._on_patchbay_move)
+        sio.on("patchbay_connect", self._on_patchbay_connect)
+        sio.on("patchbay_disconnect", self._on_patchbay_disconnect)
         self._sio = sio
         self._app = app
 
@@ -209,6 +215,18 @@ class WebControl(QObject):
     async def _on_internal(self, sid, data):
         self._inbox.put(("set_internal", data))
 
+    async def _on_patchbay(self, sid):
+        self._inbox.put(("patchbay", sid))
+
+    async def _on_patchbay_move(self, sid, data):
+        self._inbox.put(("patchbay_move", data))
+
+    async def _on_patchbay_connect(self, sid, data):
+        self._inbox.put(("patchbay_connect", data))
+
+    async def _on_patchbay_disconnect(self, sid, data):
+        self._inbox.put(("patchbay_disconnect", data))
+
     # -- engine callbacks (GUI thread) -----------------------------------
 
     def _queue_param_change(self, plugin_id, parameter_id, value):
@@ -231,14 +249,23 @@ class WebControl(QObject):
             if kind == "connect":
                 self._clients += 1
                 self._emit_to(item[1], "rack", self._build_snapshot())
+                self._emit_to(item[1], "patchbay", self._build_patchbay())
             elif kind == "disconnect":
                 self._clients = max(0, self._clients - 1)
             elif kind == "rack":
                 self._emit_to(item[1], "rack", self._build_snapshot())
+            elif kind == "patchbay":
+                self._emit_to(item[1], "patchbay", self._build_patchbay())
             elif kind == "set":
                 self._apply_set(item[1])
             elif kind == "set_internal":
                 self._apply_internal(item[1])
+            elif kind == "patchbay_move":
+                self._apply_patchbay_move(item[1])
+            elif kind == "patchbay_connect":
+                self._apply_patchbay_connect(item[1])
+            elif kind == "patchbay_disconnect":
+                self._apply_patchbay_disconnect(item[1])
 
         if self._pending_internal:
             changes = [
@@ -260,9 +287,14 @@ class WebControl(QObject):
             self._pending_snapshot = False
             self._emit("rack", self._build_snapshot())
 
+        if self._pending_patchbay is not None:
+            snapshot = self._pending_patchbay
+            self._pending_patchbay = None
+            self._emit("patchbay", snapshot)
+
     def _poll_values(self):
         """Push changes that never come back through the engine callback."""
-        if self._clients <= 0 or not self._poll_keys:
+        if self._clients <= 0:
             return
         changed = {}
         for plugin_id, parameter_id in self._poll_keys:
@@ -282,6 +314,11 @@ class WebControl(QObject):
             if self._known_internal.get(plugin_id) != current:
                 self._known_internal[plugin_id] = current
                 self._pending_internal[plugin_id] = current
+
+        graph = self._build_patchbay()
+        if graph != self._known_patchbay:
+            self._known_patchbay = graph
+            self._pending_patchbay = graph
 
     def _plugin_count(self):
         return int(self.host.get_current_plugin_count())
@@ -348,6 +385,220 @@ class WebControl(QObject):
         values = self._internal_values(plugin_id)
         self._known_internal[plugin_id] = values
         self._pending_internal[plugin_id] = values
+
+    # -- patchbay --------------------------------------------------------
+
+    def _patchbay_external(self):
+        return bool(getattr(self.host_window, "fExternalPatchbay", False))
+
+    def _mark_patchbay_modified(self, sync_positions=False):
+        try:
+            mark = getattr(self.host_window, "markProjectModified", None)
+            if mark is not None:
+                mark()
+            manager = getattr(self.host_window, "fSessionManager", None)
+            if sync_positions and manager is not None:
+                manager.queue_node_position_sync()
+        except Exception:
+            pass
+
+    def _apply_patchbay_move(self, data):
+        try:
+            group_id = int(data["group"])
+            side = int(data.get("side", 0))
+            x = int(round(float(data["x"])))
+            y = int(round(float(data["y"])))
+        except (KeyError, TypeError, ValueError):
+            return
+        try:
+            from patchcanvas import patchcanvas
+
+            group = next((g for g in patchcanvas.canvas.group_list if g.group_id == group_id), None)
+            if group is None:
+                return
+            widgets = list(group.widgets)
+            x1, y1 = int(widgets[0].pos().x()), int(widgets[0].pos().y())
+            x2 = y2 = 0
+            if group.split and len(widgets) > 1 and widgets[1] is not None:
+                x2, y2 = int(widgets[1].pos().x()), int(widgets[1].pos().y())
+                if side == 1:
+                    x2, y2 = x, y
+                else:
+                    x1, y1 = x, y
+            else:
+                x1, y1 = x, y
+            self.host.patchbay_set_group_pos(
+                self._patchbay_external(), group_id, x1, y1, x2, y2
+            )
+            # The engine does not always echo positions back, so keep the Qt
+            # canvas in step with the browser drag.
+            patchcanvas.setGroupPosFull(group_id, x1, y1, x2, y2)
+        except Exception:
+            return
+        self._mark_patchbay_modified(sync_positions=True)
+
+    def _apply_patchbay_connect(self, data):
+        try:
+            g_out = int(data["out_group"])
+            p_out = int(data["out_port"])
+            g_in = int(data["in_group"])
+            p_in = int(data["in_port"])
+        except (KeyError, TypeError, ValueError):
+            return
+        if g_out == g_in and p_out == p_in:
+            return
+        try:
+            connected = bool(
+                self.host.patchbay_connect(
+                    self._patchbay_external(), g_out, p_out, g_in, p_in
+                )
+            )
+        except Exception:
+            return
+        if connected:
+            self._mark_patchbay_modified()
+
+    def _apply_patchbay_disconnect(self, data):
+        try:
+            connection_id = int(data["connection"])
+        except (KeyError, TypeError, ValueError):
+            return
+        try:
+            disconnected = bool(
+                self.host.patchbay_disconnect(self._patchbay_external(), connection_id)
+            )
+        except Exception:
+            return
+        if disconnected:
+            self._mark_patchbay_modified()
+
+    def _build_patchbay(self):
+        """Snapshot the Qt canvas graph in scene coordinates for the web view."""
+        try:
+            from patchcanvas import patchcanvas
+
+            canvas = patchcanvas.canvas
+            groups = list(canvas.group_list)
+            ports = list(canvas.port_list)
+            connections = list(canvas.connection_list)
+        except Exception:
+            return {"boxes": [], "connections": [], "containers": []}
+
+        boxes = []
+        side_by_port = {}
+        internals = {}
+        for group in groups:
+            widgets = list(getattr(group, "widgets", []))
+            while len(widgets) < 2:
+                widgets.append(None)
+            split = bool(getattr(group, "split", False))
+            group_ports = {0: [], 1: []}
+            for port in ports:
+                if port.group_id != group.group_id or port.widget is None:
+                    continue
+                try:
+                    parent = port.widget.parentItem()
+                except RuntimeError:
+                    continue
+                side = 1 if (split and parent is widgets[1]) else 0
+                group_ports[side].append({
+                    "id": int(port.port_id),
+                    "name": str(port.port_name),
+                    "mode": int(port.port_mode),
+                    "type": int(port.port_type),
+                })
+                side_by_port[(group.group_id, port.port_id)] = side
+
+            plugin_id = int(getattr(group, "plugin_id", -1))
+            internal = None
+            if plugin_id >= 0:
+                internal = internals.get(plugin_id)
+                if internal is None:
+                    internal = self._known_internal.get(plugin_id)
+                    if internal is None:
+                        try:
+                            internal = self._internal_values(plugin_id)
+                        except Exception:
+                            internal = None
+                    internals[plugin_id] = internal
+
+            color = ""
+            for side in (0, 1):
+                if side == 1 and not split:
+                    continue
+                box = widgets[side]
+                if box is None:
+                    continue
+                try:
+                    if not box.isVisible():
+                        continue
+                    rect = box.mapRectToScene(box.boundingRect())
+                except RuntimeError:
+                    continue
+                if side == 0 and color == "":
+                    custom = getattr(box, "m_custom_color", None)
+                    if custom is not None:
+                        try:
+                            color = custom.name()
+                        except Exception:
+                            color = ""
+                boxes.append({
+                    "id": "%d:%d" % (group.group_id, side),
+                    "group": int(group.group_id),
+                    "side": side,
+                    "name": str(group.group_name),
+                    "x": round(float(rect.x()), 1),
+                    "y": round(float(rect.y()), 1),
+                    "w": round(float(rect.width()), 1),
+                    "h": round(float(rect.height()), 1),
+                    "icon": int(getattr(group, "icon", 0)),
+                    "plugin": plugin_id,
+                    "internal": internal,
+                    "color": color,
+                    "split": split,
+                    "ports": group_ports[side],
+                })
+
+        edges = []
+        for conn in connections:
+            out_side = side_by_port.get((conn.group_out_id, conn.port_out_id))
+            in_side = side_by_port.get((conn.group_in_id, conn.port_in_id))
+            if out_side is None or in_side is None:
+                continue
+            edges.append({
+                "id": int(conn.connection_id),
+                "out": "%d:%d" % (conn.group_out_id, out_side),
+                "outp": int(conn.port_out_id),
+                "in": "%d:%d" % (conn.group_in_id, in_side),
+                "inp": int(conn.port_in_id),
+            })
+
+        containers = []
+        for container in getattr(canvas, "container_list", []):
+            try:
+                if not container.isVisible():
+                    continue
+                rect = container.mapRectToScene(container.boundingRect())
+                color = ""
+                container_color = getattr(container, "m_color", None)
+                if container_color is not None:
+                    try:
+                        color = container_color.name()
+                    except Exception:
+                        color = ""
+                containers.append({
+                    "id": "container:%s" % container.m_id,
+                    "title": str(container.m_title),
+                    "x": round(float(rect.x()), 1),
+                    "y": round(float(rect.y()), 1),
+                    "w": round(float(rect.width()), 1),
+                    "h": round(float(rect.height()), 1),
+                    "color": color,
+                })
+            except Exception:
+                continue
+
+        return {"boxes": boxes, "connections": edges, "containers": containers}
 
     # -- snapshot --------------------------------------------------------
 
