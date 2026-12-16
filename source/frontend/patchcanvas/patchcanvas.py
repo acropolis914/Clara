@@ -548,6 +548,7 @@ def removeGroup(group_id):
         print("PatchCanvas::removeGroup(%i)" % group_id)
 
     canvas.pending_ports.pop(group_id, None)
+    pruneConnectionsForGroup(group_id)
 
     for visual_group_id in tuple(canvas.pipewire_group_ids.pop(group_id, ())):
         canvas.pipewire_group_map = {
@@ -1383,6 +1384,8 @@ def removePort(group_id, port_id):
     if canvas.debug:
         print("PatchCanvas::removePort(%i, %i)" % (group_id, port_id))
 
+    pruneConnectionsForPort(group_id, port_id)
+
     for port in canvas.port_list:
         if port.group_id == group_id and port.port_id == port_id:
             item = port.widget
@@ -1557,11 +1560,8 @@ def disconnectPorts(connection_id):
             canvas.connection_list.remove(connection)
             break
 
-    if not line:
-        qCritical(
-            "PatchCanvas::disconnectPorts(%i) - unable to find connection ports"
-            % connection_id
-        )
+    if line is None:
+        # Already pruned, e.g. when its group was removed just before the callback.
         return
 
     for port in canvas.port_list:
@@ -1569,40 +1569,58 @@ def disconnectPorts(connection_id):
             item1 = port.widget
             break
 
-    if not item1:
-        qCritical(
-            "PatchCanvas::disconnectPorts(%i) - unable to find output port"
-            % connection_id
-        )
-        return
-
     for port in canvas.port_list:
         if port.group_id == group2id and port.port_id == port2id:
             item2 = port.widget
             break
 
-    if not item2:
-        qCritical(
-            "PatchCanvas::disconnectPorts(%i) - unable to find input port"
-            % connection_id
-        )
-        return
+    # A port widget may already be gone after a sudden device loss; the cable
+    # item and the surviving parent's bookkeeping still have to be cleaned up.
+    for item in (item1, item2):
+        if item is None:
+            continue
+        try:
+            parent = item.parentItem()
+        except RuntimeError:
+            parent = None
+        if parent is not None:
+            try:
+                parent.removeLineFromGroup(connection_id)
+            except RuntimeError:
+                pass
 
-    item1p = item1.parentItem()
-    item2p = item2.parentItem()
-    if item1p:
-        item1p.removeLineFromGroup(connection_id)
-    if item2p:
-        item2p.removeLineFromGroup(connection_id)
-
-    if options.eyecandy == EYECANDY_FULL:
+    if options.eyecandy == EYECANDY_FULL and item1 is not None and item2 is not None:
         CanvasItemFX(line, False, True)
         return
 
-    canvas.scene.removeItem(line)
+    try:
+        canvas.scene.removeItem(line)
+    except RuntimeError:
+        pass
     del line
 
     QTimer.singleShot(0, canvas.scene.update)
+
+
+def pruneConnectionsForPort(group_id, port_id):
+    targets = [
+        connection.connection_id
+        for connection in canvas.connection_list
+        if (connection.group_out_id == group_id and connection.port_out_id == port_id)
+        or (connection.group_in_id == group_id and connection.port_in_id == port_id)
+    ]
+    for connection_id in targets:
+        disconnectPorts(connection_id)
+
+
+def pruneConnectionsForGroup(group_id):
+    targets = [
+        connection.connection_id
+        for connection in canvas.connection_list
+        if connection.group_out_id == group_id or connection.group_in_id == group_id
+    ]
+    for connection_id in targets:
+        disconnectPorts(connection_id)
 
 
 # ------------------------------------------------------------------------------------------------------------

@@ -1225,16 +1225,13 @@ class CanvasBox(QGraphicsObject):
                 pass
 
     def resetLinesZValue(self):
-        for connection in canvas.connection_list:
-            if (
-                connection.port_out_id in self.m_port_list_ids
-                and connection.port_in_id in self.m_port_list_ids
-            ):
-                z_value = canvas.last_z_value
-            else:
-                z_value = canvas.last_z_value - 1
-
-            connection.widget.setZValue(z_value)
+        # Only this node's cables move; cables of other nodes belong to their own raise.
+        z_value = self.zValue() + 0.5
+        for connection in self.m_connection_lines:
+            try:
+                connection.line.setZValue(z_value)
+            except RuntimeError:
+                continue
 
     def triggerSignalPositionChanged(self):
         self.positionChanged.emit(
@@ -1698,6 +1695,7 @@ class CanvasBox(QGraphicsObject):
         else:
             canvas.last_z_value += 1
             self.setZValue(canvas.last_z_value)
+            self.resetLinesZValue()
         ctrlDown = bool(event.modifiers() & Qt.ControlModifier)
 
         if event.button() == Qt.RightButton:

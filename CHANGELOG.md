@@ -19,6 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-16 — Patchbay cable cleanup and group layering
+
+- **fix(patchbay)**: removing a port or a group now prunes every connection referencing it (`removePort`/`removeGroup` call `pruneConnectionsForPort`/`pruneConnectionsForGroup`). Cables no longer linger after a sudden device loss (e.g. suspend/resume) when the engine tears down ports or groups before the connection callbacks arrive.
+- **fix(patchbay)**: `disconnectPorts()` now always removes the cable item and both parents' line bookkeeping even when a port widget is already gone, and stays quiet for already-pruned connection ids instead of logging a critical per late callback.
+- **fix(patchbay)**: group z-order treats a container as one node — the frame sits at the bottom of its own z band, its members get contiguous z values with the focused box on top, and every cable attached to the group rides just above the band. Raising any member or the frame raises the frame, all members and their cables together.
+- **fix(patchbay)**: `CanvasBox.resetLinesZValue()` only moves the cables attached to that box (was rewriting every cable's z on the canvas to `last_z_value - 1`); ungrouped boxes now lift their cables when raised.
+- **test(patchbay)**: added `source/tests/test_patchcanvas_qt.py` (offscreen Qt) covering cable pruning on port/group removal, late disconnect callbacks, and group band z-order.
+
 ### 2026-12-16 — Web split view, touch targets and group frames
 
 - **feat(web)**: **Split** toggle in the header docks the rack and the patchbay side by side (stacked below 900 px) with a draggable divider; the ratio and on/off state persist in `localStorage`, and the patchbay refits after every resize.

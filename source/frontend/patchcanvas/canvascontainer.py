@@ -470,28 +470,35 @@ class CanvasContainer(QGraphicsObject):
         super().hoverLeaveEvent(event)
 
     def raiseMembers(self, focus=None):
-        """Keep a group on one plane: every member box raises together.
+        """Keep a group on one plane: the frame and its members raise as one node.
 
-        Containers stay at their constant backdrop z, so a raised group can never
-        paint its frame over another group's nodes. Members get consecutive z
-        values in layout order, with the clicked box last, so contents of two
-        groups never interleave.
+        The frame stays at the bottom of the group's band and the clicked box on
+        top of it, so contents of two groups never interleave. The group's
+        cables ride just above the band, so raising a group never hides them.
         """
         scene = self.scene()
         if scene is None:
             return
         boxes = [b for b in self.m_items if b is not None and b.scene() is scene]
+        if not boxes:
+            return
         if focus in boxes:
             boxes.remove(focus)
             boxes.append(focus)
+        base = canvas.last_z_value + 1
+        self.setZValue(base)
+        z = base
         for box in boxes:
-            canvas.last_z_value += 1
-            box.setZValue(canvas.last_z_value)
-        # Cables must end up above their boxes again after the raise.
+            z += 1
+            box.setZValue(z)
+        canvas.last_z_value = z
+        z_line = z + 0.5
         for box in boxes:
-            reset = getattr(box, "resetLinesZValue", None)
-            if reset is not None:
-                reset()
+            for connection in getattr(box, "m_connection_lines", []):
+                try:
+                    connection.line.setZValue(z_line)
+                except RuntimeError:
+                    continue
         self.update()
 
     def mousePressEvent(self, event):
