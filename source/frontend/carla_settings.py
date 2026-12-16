@@ -804,6 +804,22 @@ class CarlaSettingsW(QDialog):
             except Exception:
                 pass
 
+        def apply_live_xray(*_):
+            options = patchcanvas.options
+            stroke_widget = widgets.get("xray_stroke")
+            if stroke_widget is not None:
+                data = stroke_widget.currentData()
+                options.xray_stroke = data if data is not None else stroke_widget.currentText()
+            for field_id in ("xray_thickness", "xray_opacity"):
+                widget = widgets.get(field_id)
+                if widget is not None:
+                    setattr(options, field_id, widget.value())
+            try:
+                if patchcanvas.canvas.scene is not None:
+                    patchcanvas.canvas.scene.update()
+            except Exception:
+                pass
+
         for field_id, signal_name in (
             ("box_shadows", "toggled"),
             ("shadow_spread", "valueChanged"),
@@ -814,6 +830,15 @@ class CarlaSettingsW(QDialog):
             widget = widgets.get(field_id)
             if widget is not None:
                 getattr(widget, signal_name).connect(apply_live)
+
+        for field_id, signal_name in (
+            ("xray_stroke", "currentIndexChanged"),
+            ("xray_thickness", "valueChanged"),
+            ("xray_opacity", "valueChanged"),
+        ):
+            widget = widgets.get(field_id)
+            if widget is not None:
+                getattr(widget, signal_name).connect(apply_live_xray)
 
     @pyqtSlot(int)
     def _ensure_tab_built(self, index):

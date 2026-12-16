@@ -136,8 +136,17 @@ def test_xray_paints_occluded_wireframe():
 
     plain = render(False)
     xray = render(True)
-    _scene.set_xray_enabled(False)
     assert plain != xray, "xray mode did not paint an overlay for the occluded node"
+
+    # Style options are honored: a thick solid line differs from the dashed default.
+    saved = (patchcanvas.options.xray_stroke, patchcanvas.options.xray_thickness, patchcanvas.options.xray_opacity)
+    patchcanvas.options.xray_stroke = "solid"
+    patchcanvas.options.xray_thickness = 8
+    patchcanvas.options.xray_opacity = 100
+    styled = render(True)
+    patchcanvas.options.xray_stroke, patchcanvas.options.xray_thickness, patchcanvas.options.xray_opacity = saved
+    _scene.set_xray_enabled(False)
+    assert styled != xray, "xray style options did not change the overlay"
 
 
 def main():

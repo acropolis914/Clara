@@ -105,6 +105,9 @@ class options_t(object):
         "line_style",
         "line_stroke",
         "line_opacity",
+        "xray_stroke",
+        "xray_thickness",
+        "xray_opacity",
         "selected_line_enabled",
         "selected_line_style",
         "selected_line_stroke",
@@ -299,6 +302,9 @@ options.node_min_width = 160
 options.line_style = "bezier"
 options.line_stroke = "solid"
 options.line_opacity = 100
+options.xray_stroke = "dashed"
+options.xray_thickness = 2
+options.xray_opacity = 90
 options.selected_line_enabled = False
 options.selected_line_style = ""
 options.selected_line_stroke = "inherit"
@@ -343,6 +349,9 @@ def setOptions(new_options):
     options.line_style = getattr(new_options, "line_style", "bezier")
     options.line_stroke = getattr(new_options, "line_stroke", "solid")
     options.line_opacity = getattr(new_options, "line_opacity", 100)
+    options.xray_stroke = getattr(new_options, "xray_stroke", "dashed")
+    options.xray_thickness = getattr(new_options, "xray_thickness", 2)
+    options.xray_opacity = getattr(new_options, "xray_opacity", 90)
     options.selected_line_enabled = getattr(new_options, "selected_line_enabled", False)
     options.selected_line_style = getattr(new_options, "selected_line_style", "")
     options.selected_line_stroke = getattr(new_options, "selected_line_stroke", "inherit")

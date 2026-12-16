@@ -316,7 +316,8 @@ class PatchScene(QGraphicsScene):
 
         color = getattr(item, "m_color", None) if is_container else getattr(item, "m_custom_color", None)
         color = QColor(color) if color is not None else QColor(canvas.theme.color_accent)
-        color.setAlpha(235)
+        opacity = max(0, min(100, int(getattr(options, "xray_opacity", 90))))
+        color.setAlpha(max(0, min(255, round(opacity * 255 / 100.0))))
 
         if is_container:
             radius = 8.0
@@ -329,15 +330,20 @@ class PatchScene(QGraphicsScene):
                 header_h += 22.0
             title = getattr(item, "m_group_name", "")
 
+        stroke = getattr(options, "xray_stroke", "dashed")
+        style = Qt.DotLine if stroke == "dotted" else (Qt.SolidLine if stroke == "solid" else Qt.DashLine)
+        thickness = max(1.0, float(getattr(options, "xray_thickness", 2)))
+
         pen = QPen(color)
-        pen.setWidthF(max(1.2, 1.6 / scale))
-        pen.setStyle(Qt.DashLine)
+        pen.setWidthF(max(0.75, thickness / scale))
+        pen.setStyle(style)
         painter.setPen(pen)
         painter.drawRoundedRect(rect, radius, radius)
 
         if rect.height() > header_h + 2.0:
             sep_pen = QPen(color)
-            sep_pen.setWidthF(max(1.0, 1.0 / scale))
+            sep_pen.setWidthF(max(0.75, max(1.0, thickness * 0.75) / scale))
+            sep_pen.setStyle(Qt.SolidLine)
             painter.setPen(sep_pen)
             painter.drawLine(
                 QPointF(rect.left(), rect.top() + header_h),
