@@ -19,6 +19,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-16 — Web split view, touch targets and group frames
+
+- **feat(web)**: **Split** toggle in the header docks the rack and the patchbay side by side (stacked below 900 px) with a draggable divider; the ratio and on/off state persist in `localStorage`, and the patchbay refits after every resize.
+- **feat(web)**: pointer-coarse design pass for tablets — 44 px hit targets, 30 px slider thumbs, roomier rows, larger search/header controls, bigger patchbay nodes and 14 px cable handles, larger zoom buttons.
+- **feat(web)**: patchbay group frames are now laid out from the measured browser nodes of their members instead of the Qt canvas rectangles, so each frame hugs its nodes; membership comes from the new `container` field on every box.
+- **fix(web)**: patchbay background dots keep a constant screen size at any zoom instead of shrinking with the graph.
+- **feat(web)**: the patchbay fits the graph once the first snapshot arrives, clamped to a readable 0.4–1 zoom instead of stopping at 0.19.
+
 ### 2026-12-16 — Web patchbay
 
 - **feat(web)**: the web UI now has a **Patchbay** tab built on Svelte Flow (`@xyflow/svelte`): nodes mirror the Qt canvas groups with their ports and cables, live-synced in both directions. Ports are colour-coded by type (audio/MIDI/parameter); drag from an output handle to an input handle to connect, select a cable and press Backspace to cut it, and drag nodes to reposition them (`patchbay_connect` / `patchbay_disconnect` / `patchbay_move`, all applied on the Qt GUI thread). Layout containers from the Qt patchbay are drawn as labelled group frames behind their members.

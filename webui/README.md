@@ -44,9 +44,19 @@ engine-driven changes and each other's edits.
 
 `patchbay` boxes carry canvas scene coordinates, perspective ports
 (`mode` 1 input / 2 output, `type` 1 audio / 2–3 MIDI / 4 parameter), the
-owning `plugin` id and its `internal` values; `containers` are the Qt layout
-groups (`{id, title, x, y, w, h, color}`). The graph is polled on the GUI
-thread and only broadcast when it changes.
+owning `plugin` id and its `internal` values, and `container` (the layout
+group the box belongs to, or `""`). `containers` are the Qt layout groups
+(`{id, title, x, y, w, h, color}`); the UI ignores their geometry and draws
+each frame around the measured browser nodes of its members. The graph is
+polled on the GUI thread and only broadcast when it changes.
+
+## Tablet / touch
+
+The layout adapts to `pointer: coarse`: 44 px hit targets, thicker slider
+tracks with 30 px thumbs, larger header and search, bigger patchbay nodes and
+14 px cable handles. The header **Split** toggle docks the rack and the
+patchbay side by side (stacked under 900 px viewport width); drag the divider
+to resize, and the state plus ratio persist in `localStorage`.
 
 The rack snapshot caps parameters per plugin (`MAX_PARAMS_PER_PLUGIN` in
 `source/frontend/web_control.py`) so a big sfizz/LSP instance does not stall

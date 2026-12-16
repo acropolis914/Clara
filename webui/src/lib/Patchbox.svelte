@@ -214,4 +214,48 @@
   .port.out :global(.svelte-flow__handle) {
     right: -5px;
   }
+
+  @media (pointer: coarse) {
+    .patchbox {
+      width: 240px;
+      font-size: 13px;
+    }
+
+    .title {
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+
+    .power {
+      min-width: 44px;
+      min-height: 28px;
+      font-size: 11px;
+      padding: 0 8px;
+    }
+
+    .controls {
+      padding: 4px 10px 6px;
+      gap: 2px;
+    }
+
+    .port {
+      min-height: 28px;
+      font-size: 12px;
+      padding: 0 12px;
+    }
+
+    .port :global(.svelte-flow__handle) {
+      width: 14px;
+      height: 14px;
+      border-width: 2px;
+    }
+
+    .port.in :global(.svelte-flow__handle) {
+      left: -8px;
+    }
+
+    .port.out :global(.svelte-flow__handle) {
+      right: -8px;
+    }
+  }
 </style>

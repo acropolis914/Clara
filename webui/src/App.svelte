@@ -5,6 +5,8 @@
   import Patchbay from './lib/Patchbay.svelte';
 
   const SERVER = import.meta.env.VITE_CLARA_WS || 'http://127.0.0.1:11111';
+  const SPLIT_KEY = 'clara.split';
+  const RATIO_KEY = 'clara.splitRatio';
 
   let status = $state('connecting');
   let plugins = $state([]);
@@ -13,6 +15,12 @@
   let activeOnly = $state(false);
   let view = $state('rack');
   let graph = $state({ boxes: [], connections: [], containers: [] });
+
+  let split = $state(localStorage.getItem(SPLIT_KEY) === '1');
+  let splitRatio = $state(Number(localStorage.getItem(RATIO_KEY)) || 0.5);
+  let splitEl = $state(null);
+  let fitSignal = $state(0);
+
   let socket = null;
   let lastSent = new Map();
 
@@ -79,6 +87,38 @@
     socket?.emit('patchbay_move', move);
   }
 
+  function setSplit(enabled) {
+    split = enabled;
+    localStorage.setItem(SPLIT_KEY, enabled ? '1' : '0');
+    // Svelte Flow needs a resize tick when its container changes width.
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+    fitSignal += 1;
+  }
+
+  function startSplitDrag(event) {
+    if (!splitEl) return;
+    event.preventDefault();
+    const horizontal = getComputedStyle(splitEl).flexDirection === 'row';
+    const move = (ev) => {
+      const box = splitEl.getBoundingClientRect();
+      const position = horizontal
+        ? (ev.clientX - box.left) / box.width
+        : (ev.clientY - box.top) / box.height;
+      splitRatio = Math.min(0.8, Math.max(0.2, position));
+      localStorage.setItem(RATIO_KEY, String(splitRatio));
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.dispatchEvent(new Event('resize'));
+      fitSignal += 1;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  }
+
   onMount(() => {
     socket = io(SERVER, { transports: ['websocket', 'polling'] });
     socket.on('connect', () => {
@@ -99,6 +139,31 @@
   });
 </script>
 
+{#snippet rackPane()}
+  {#if plugins.length === 0}
+    <p class="empty">No plugins reported. Load a project in Clara.</p>
+  {/if}
+  {#each visible as plugin (plugin.id)}
+    <PluginCard
+      {plugin}
+      {query}
+      onchange={(paramId, value) => sendParam(plugin.id, paramId, value)}
+      oninternal={(key, value) => sendInternal(plugin.id, key, value)}
+    />
+  {/each}
+{/snippet}
+
+{#snippet patchbayPane()}
+  <Patchbay
+    {graph}
+    {fitSignal}
+    onconnect={sendConnect}
+    ondisconnect={sendDisconnect}
+    onmove={sendMove}
+    oninternal={sendInternal}
+  />
+{/snippet}
+
 <header>
   <h1>Clara</h1>
   <nav class="views">
@@ -107,18 +172,24 @@
       Patchbay
     </button>
   </nav>
-  {#if view === 'rack'}
+  <label class="toggle split-toggle">
+    <input type="checkbox" checked={split} onchange={(event) => setSplit(event.currentTarget.checked)} />
+    Split
+  </label>
+  {#if view === 'rack' || split}
     <input class="search" type="search" placeholder="Search plugins and parameters" bind:value={query} />
     <label class="toggle">
       <input type="checkbox" bind:checked={activeOnly} />
       Active only
     </label>
   {:else}
-    <span class="hint">Drag a cable from an output to an input · select a cable and press Backspace to cut it</span>
+    <span class="hint">Drag a cable from an output to an input · tap a cable to cut it</span>
   {/if}
   <span class="status" class:live={status === 'live'}>{status}</span>
   <span class="count">
-    {#if view === 'rack'}
+    {#if split}
+      {visible.length}/{plugins.length} plugins · {graph.boxes.length} nodes · {graph.connections.length} cables
+    {:else if view === 'rack'}
       {visible.length}/{plugins.length} plugins · max {cap}
     {:else}
       {graph.boxes.length} nodes · {graph.connections.length} cables
@@ -126,26 +197,23 @@
   </span>
 </header>
 
-<main class:flow-view={view === 'patchbay'}>
-  {#if view === 'rack'}
-    {#if plugins.length === 0}
-      <p class="empty">No plugins reported. Load a project in Clara.</p>
+{#if split}
+  <div class="split" bind:this={splitEl} style:--ratio={splitRatio}>
+    <section class="pane">{@render rackPane()}</section>
+    <div
+      class="divider"
+      role="separator"
+      aria-label="Resize split"
+      onpointerdown={startSplitDrag}
+    ></div>
+    <section class="pane flow-pane">{@render patchbayPane()}</section>
+  </div>
+{:else}
+  <main class:flow-view={view === 'patchbay'}>
+    {#if view === 'rack'}
+      {@render rackPane()}
+    {:else}
+      {@render patchbayPane()}
     {/if}
-    {#each visible as plugin (plugin.id)}
-      <PluginCard
-        {plugin}
-        {query}
-        onchange={(paramId, value) => sendParam(plugin.id, paramId, value)}
-        oninternal={(key, value) => sendInternal(plugin.id, key, value)}
-      />
-    {/each}
-  {:else}
-    <Patchbay
-      {graph}
-      onconnect={sendConnect}
-      ondisconnect={sendDisconnect}
-      onmove={sendMove}
-      oninternal={sendInternal}
-    />
-  {/if}
-</main>
+  </main>
+{/if}

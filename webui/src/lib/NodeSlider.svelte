@@ -57,4 +57,29 @@
     margin: 0;
     accent-color: #7aa2f7;
   }
+
+  @media (pointer: coarse) {
+    .node-slider {
+      grid-template-columns: 30px 1fr 36px;
+      min-height: 34px;
+    }
+
+    .node-slider span {
+      font-size: 12px;
+    }
+
+    .node-slider b {
+      font-size: 11px;
+    }
+
+    .node-slider input {
+      height: 30px;
+      touch-action: pan-x;
+    }
+
+    .node-slider input::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+    }
+  }
 </style>

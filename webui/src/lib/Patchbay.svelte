@@ -1,41 +1,55 @@
 <script>
-  import { SvelteFlow, Background, Controls, MiniMap } from '@xyflow/svelte';
+  import { untrack } from 'svelte';
+  import { SvelteFlow, Controls, MiniMap } from '@xyflow/svelte';
   import Patchbox from './Patchbox.svelte';
-  import Containerbox from './Containerbox.svelte';
+  import Frames from './Frames.svelte';
+  import Dots from './Dots.svelte';
+  import FitOnce from './FitOnce.svelte';
 
   let {
     graph = { boxes: [], connections: [], containers: [] },
+    fitSignal = 0,
     onconnect,
     ondisconnect,
     onmove,
     oninternal
   } = $props();
 
-  const nodeTypes = { patchbox: Patchbox, container: Containerbox };
+  const nodeTypes = { patchbox: Patchbox };
 
-  function buildNodes(data) {
-    const containers = (data.containers || []).map((container) => ({
-      id: container.id,
-      type: 'container',
-      position: { x: container.x, y: container.y },
-      data: container,
-      draggable: false,
-      selectable: false,
-      connectable: false,
-      zIndex: 0
-    }));
-    const boxes = data.boxes.map((box) => ({
-      id: box.id,
-      type: 'patchbox',
-      position: { x: box.x, y: box.y },
-      data: { ...box, oninternal },
-      zIndex: 1
-    }));
-    return [...containers, ...boxes];
+  let nodes = $state([]);
+  let edges = $state([]);
+
+  function syncNodes(data) {
+    const current = untrack(() => nodes);
+    const incoming = new Map(data.boxes.map((box) => [box.id, box]));
+
+    for (const node of [...current]) {
+      if (!incoming.has(node.id)) current.splice(current.indexOf(node), 1);
+    }
+
+    for (const box of data.boxes) {
+      const node = current.find((n) => n.id === box.id);
+      if (!node) {
+        current.push({
+          id: box.id,
+          type: 'patchbox',
+          position: { x: box.x, y: box.y },
+          data: { ...box, oninternal },
+          zIndex: 1
+        });
+        continue;
+      }
+      node.data = { ...box, oninternal };
+      if (!node.dragging) {
+        node.position.x = box.x;
+        node.position.y = box.y;
+      }
+    }
   }
 
-  function buildEdges(data) {
-    return data.connections.map((conn) => ({
+  function syncEdges(data) {
+    edges = data.connections.map((conn) => ({
       id: `c${conn.id}`,
       source: conn.out,
       sourceHandle: String(conn.outp),
@@ -45,15 +59,10 @@
     }));
   }
 
-  let nodes = $state(buildNodes(graph));
-  let edges = $state(buildEdges(graph));
-
   $effect(() => {
     const data = graph;
-    const nextNodes = buildNodes(data);
-    const nextEdges = buildEdges(data);
-    nodes = nextNodes;
-    edges = nextEdges;
+    syncNodes(data);
+    syncEdges(data);
   });
 
   function findPort(nodeId, handleId) {
@@ -103,8 +112,6 @@
           x: node.position.x,
           y: node.position.y
         })}
-      fitView
-      fitViewOptions={{ padding: 0.1, maxZoom: 1 }}
       minZoom={0.1}
       maxZoom={2}
       snapToGrid
@@ -112,7 +119,9 @@
       nodesConnectable
       deleteKey="Backspace"
     >
-      <Background gap={20} size={1} />
+      <Frames containers={graph.containers ?? []} />
+      <FitOnce {fitSignal} />
+      <Dots />
       <Controls />
       <MiniMap pannable zoomable />
     </SvelteFlow>
@@ -157,5 +166,26 @@
 
   .flow :global(.svelte-flow__minimap-mask) {
     fill: rgb(23 25 29 / 70%);
+  }
+
+  @media (pointer: coarse) {
+    .flow :global(.svelte-flow__controls) {
+      box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+    }
+
+    .flow :global(.svelte-flow__controls-button) {
+      width: 40px;
+      height: 40px;
+    }
+
+    .flow :global(.svelte-flow__controls-button svg) {
+      width: 18px;
+      height: 18px;
+    }
+
+    .flow :global(.svelte-flow__minimap) {
+      width: 150px;
+      height: 100px;
+    }
   }
 </style>

@@ -288,3 +288,240 @@ main.flow-view {
   display: flex;
   min-height: 0;
 }
+
+/* Split view: rack above/beside patchbay, divider is the drag handle. */
+.split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+}
+
+.split .pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.split .pane:first-child {
+  flex-grow: var(--ratio, 0.5);
+}
+
+.split .pane:last-child {
+  flex-grow: calc(1 - var(--ratio, 0.5));
+}
+
+.split .pane.flow-pane {
+  padding: 0;
+  overflow: hidden;
+}
+
+.split .divider {
+  flex: none;
+  touch-action: none;
+  position: relative;
+  align-self: stretch;
+}
+
+.split .divider::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--line);
+}
+
+.split .divider:hover::before,
+.split .divider:active::before {
+  background: var(--accent);
+}
+
+/* Wide screens: panes side by side, divider is a vertical strip. */
+@media (min-width: 900px) {
+  .split .divider {
+    width: 14px;
+    cursor: col-resize;
+  }
+
+  .split .divider::before {
+    left: 6px;
+    right: 6px;
+  }
+}
+
+/* Narrow screens (tablets in portrait): stack, divider is a horizontal strip. */
+@media (max-width: 899px) {
+  .split {
+    flex-direction: column;
+  }
+
+  .split .divider {
+    height: 18px;
+    cursor: row-resize;
+  }
+
+  .split .divider::before {
+    top: 8px;
+    bottom: 8px;
+  }
+}
+
+/* Touch / pen input: bigger targets, roomier rows, fatter slider thumbs. */
+@media (pointer: coarse) {
+  :root {
+    font-size: 15px;
+  }
+
+  header {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  header h1 {
+    font-size: 16px;
+  }
+
+  header .search {
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: none;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+
+  header .toggle {
+    min-height: 40px;
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
+  header .toggle input {
+    width: 20px;
+    height: 20px;
+  }
+
+  header .views button {
+    min-height: 36px;
+    padding: 6px 18px;
+    font-size: 13px;
+  }
+
+  header .status,
+  header .count,
+  header .hint {
+    font-size: 12px;
+  }
+
+  main {
+    padding: 8px;
+  }
+
+  .plugin .head {
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+
+  .plugin .power {
+    min-width: 48px;
+    min-height: 34px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+
+  .internal {
+    padding: 4px 12px 8px;
+  }
+
+  .row {
+    grid-template-columns: minmax(88px, 34%) 1fr 58px;
+    gap: 10px;
+    min-height: 44px;
+    padding: 2px 0;
+  }
+
+  .row .label {
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  .row .value {
+    font-size: 13px;
+  }
+
+  input[type='range'] {
+    height: 44px;
+    touch-action: pan-y;
+  }
+
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 10px;
+    border-radius: 5px;
+    background: #333944;
+  }
+
+  input[type='range']::-webkit-slider-thumb {
+    width: 30px;
+    height: 30px;
+    margin-top: -10px;
+    border-radius: 50%;
+  }
+
+  input[type='range']::-moz-range-track {
+    height: 10px;
+    border-radius: 5px;
+    background: #333944;
+  }
+
+  input[type='range']::-moz-range-thumb {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .split .divider {
+    width: 100%;
+    height: 22px;
+  }
+
+  .split .divider::before {
+    inset: 8px 0;
+  }
+
+  button,
+  .head,
+  .power {
+    touch-action: manipulation;
+  }
+}
+
+@media (min-width: 900px) and (pointer: coarse) {
+  .split .divider {
+    width: 22px;
+    height: auto;
+    cursor: col-resize;
+  }
+
+  .split .divider::before {
+    inset: 0 8px;
+  }
+}
+
+@media (max-width: 899px) and (pointer: coarse) {
+  .split .divider {
+    width: 100%;
+    height: 26px;
+  }
+
+  .split .divider::before {
+    inset: 9px 0;
+  }
+}

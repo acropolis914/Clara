@@ -542,6 +542,10 @@ class WebControl(QObject):
                             color = custom.name()
                         except Exception:
                             color = ""
+                member = getattr(box, "_canvas_container", None)
+                box_container = (
+                    "container:%s" % member.m_id if member is not None else ""
+                )
                 boxes.append({
                     "id": "%d:%d" % (group.group_id, side),
                     "group": int(group.group_id),
@@ -555,6 +559,7 @@ class WebControl(QObject):
                     "plugin": plugin_id,
                     "internal": internal,
                     "color": color,
+                    "container": box_container,
                     "split": split,
                     "ports": group_ports[side],
                 })
