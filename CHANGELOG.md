@@ -21,7 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### 2026-12-17 — Rack context menu parity
 
-- **fix(rack)**: rack slot context menu now matches the patchbay node context menu — the Color submenu is back at the top level (instead of nested under Appearance) and uses the same `get_swatch_colors()` preset list as patchbay nodes/containers, dropping duplicate Sky/Teal and Lavender/Mauve swatches. The custom color picker uses the native dialog like the patchbay menus.
+- **fix(rack)**: rack slot/knob context menus now match the patchbay node context menu — the Color submenu is back at the top level (instead of nested under Appearance), and rack slot/knob menus are created unparented (`QMenu()`) so they no longer inherit the slot's `QWidget { background: transparent }` / `QPushButton` stylesheet (which caused mismatched menu colours and cut-out corner masking).
+- **refactor(menus)**: shared `add_color_menu()` helper in `patchcanvas/theme.py` builds the identical swatch bar (theme-resolved 8-swatch list via `get_swatch_colors()`, reset button, Custom Color..., Reset Color) for rack slots, patchbay nodes and containers; all colors come from active theme tokens.
 
 ### 2026-12-17 — Settings dialog restyle
 

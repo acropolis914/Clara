@@ -765,73 +765,16 @@ class CanvasContainer(QGraphicsObject):
         act_auto_arrange = menu.addAction("Auto-Arrange Members")
         act_auto_arrange.triggered.connect(self.autoArrangeMembers)
 
-        # Color context menu with Catppuccin palette swatches
-        color_menu = QMenu("Color", menu)
-        palette_widget = QWidget()
-        pal_layout = QHBoxLayout(palette_widget)
-        pal_layout.setContentsMargins(6, 4, 6, 4)
-        pal_layout.setSpacing(4)
-
-        swatch_colors = get_swatch_colors()
-        theme = canvas.theme
-
-        # Reset button
-        btn_reset = QPushButton("✕")
-        btn_reset.setToolTip("Reset to Default Color")
-        btn_reset.setFixedSize(22, 22)
-        btn_reset.setStyleSheet(
-            "QPushButton { font-weight: bold; color: %s; background: transparent;"
-            " border: 1px solid %s; border-radius: 3px;"
-            " padding: 0px; min-height: 0px; min-width: 0px; }"
-            "QPushButton:hover { color: %s; border-color: %s; background: %s; }"
-            % (theme.color_muted.name(), theme.color_muted.name(),
-               theme.color_text.name(), theme.color_text.name(),
-               theme.color_surface.name())
+        from .theme import add_color_menu
+        add_color_menu(
+            menu,
+            initial_color=(
+                self.m_color if self.m_color else QColor(canvas.theme.color_accent)
+            ),
+            on_pick=self.setColor,
+            on_reset=lambda: self.setColor(QColor(canvas.theme.color_accent)),
+            dialog_title="Select Container Accent Color",
         )
-        btn_reset.clicked.connect(
-            lambda: (self.setColor(QColor(theme.color_accent)), menu.close())
-        )
-        pal_layout.addWidget(btn_reset)
-
-        for col_hex, col_name in swatch_colors:
-            btn_col = QPushButton()
-            btn_col.setToolTip(col_name)
-            btn_col.setFixedSize(22, 22)
-            btn_col.setStyleSheet(
-                "QPushButton { background-color: %s; border: 1px solid %s;"
-                " border-radius: 3px; padding: 0px; min-height: 0px; min-width: 0px; }"
-                "QPushButton:hover { border: 2px solid %s; }"
-                % (col_hex, theme.color_muted.name(), theme.color_text.name())
-            )
-            btn_col.clicked.connect(
-                lambda checked=False, c=col_hex: (
-                    self.setColor(QColor(c)),
-                    menu.close(),
-                )
-            )
-            pal_layout.addWidget(btn_col)
-
-        color_widget_action = QWidgetAction(color_menu)
-        color_widget_action.setDefaultWidget(palette_widget)
-        color_menu.addAction(color_widget_action)
-        color_menu.addSeparator()
-
-        def pickCustomColor():
-            menu.close()
-            initial = self.m_color if self.m_color else QColor(canvas.theme.color_accent)
-            chosen = QColorDialog.getColor(initial, None, "Select Container Color")
-            if chosen.isValid():
-                self.setColor(chosen)
-
-        act_custom_color = color_menu.addAction("Custom Color...")
-        act_custom_color.triggered.connect(pickCustomColor)
-
-        act_reset_color = color_menu.addAction("Reset Color")
-        act_reset_color.triggered.connect(
-            lambda: (self.setColor(QColor(canvas.theme.color_accent)), menu.close())
-        )
-
-        menu.addMenu(color_menu)
 
         menu.addSeparator()
 

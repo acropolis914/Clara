@@ -537,7 +537,7 @@ class ParamSpinBox(QAbstractSpinBox):
             except Exception:
                 pass
 
-        menu      = QMenu(self)
+        menu      = QMenu()
         actReset  = menu.addAction(self.tr("Reset (%f)" % self.fDefault))
         actRandom = menu.addAction(self.tr("Random"))
         menu.addSeparator()

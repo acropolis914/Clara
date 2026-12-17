@@ -1452,7 +1452,7 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
 
     @pyqtSlot()
     def slot_showCustomMenu(self):
-        menu = QMenu(self)
+        menu = QMenu()
 
         actCompact = menu.addAction(self.tr("Expand") if isinstance(self, PluginSlot_Compact) else self.tr("Minimize"))
 
@@ -1473,50 +1473,23 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
         is_dark = getattr(self, "is_dark", True)
         actDarkMode.setChecked(is_dark)
 
-        from patchcanvas.theme import get_swatch_colors
+        from patchcanvas.theme import add_color_menu
 
-        colorMenu = menu.addMenu(self.tr("Color"))
-        paletteWidget = QWidget()
-        palLayout = QHBoxLayout(paletteWidget)
-        palLayout.setContentsMargins(6, 4, 6, 4)
-        palLayout.setSpacing(4)
+        def _applyPluginColor(colour):
+            gCarla.gui.changePluginColor(
+                self.fPluginId,
+                (colour.red(), colour.green(), colour.blue()),
+                f"{colour.red()};{colour.green()};{colour.blue()}",
+            )
 
-        p = get_active_skin_palette(getattr(self, "is_dark", True))
-        swatch_colors = get_swatch_colors()
-
-        btn_reset = QPushButton("✕")
-        btn_reset.setToolTip(self.tr("Reset to Default Color"))
-        btn_reset.setFixedSize(22, 22)
-        btn_reset.setStyleSheet(
-            "QPushButton { font-weight: bold; color: %s; background: transparent;"
-            " border: 1px solid %s; border-radius: 3px;"
-            " padding: 0px; min-height: 0px; min-width: 0px; }"
-            "QPushButton:hover { color: %s; border-color: %s; background: %s; }"
-            % (p['overlay0'], p['surface2'], p['text'], p['overlay1'], p['surface1']))
-        btn_reset.clicked.connect(lambda: (gCarla.gui.changePluginColor(self.fPluginId, (255, 255, 255), "255;255;255"), menu.close()))
-        palLayout.addWidget(btn_reset)
-
-        for col_hex, col_name in swatch_colors:
-            btn_col = QPushButton()
-            btn_col.setToolTip(col_name)
-            btn_col.setFixedSize(22, 22)
-            btn_col.setStyleSheet(
-                "QPushButton { background-color: %s; border: 1px solid %s;"
-                " border-radius: 3px; padding: 0px; min-height: 0px; min-width: 0px; }"
-                "QPushButton:hover { border: 2px solid %s; }"
-                % (col_hex, _rgba(p['base'], 102), p['text']))
-            c = QColor(col_hex)
-            col_tup = (c.red(), c.green(), c.blue())
-            col_str = f"{c.red()};{c.green()};{c.blue()}"
-            btn_col.clicked.connect(lambda checked=False, t=col_tup, s=col_str: (gCarla.gui.changePluginColor(self.fPluginId, t, s), menu.close()))
-            palLayout.addWidget(btn_col)
-
-        colorWidgetAction = QWidgetAction(colorMenu)
-        colorWidgetAction.setDefaultWidget(paletteWidget)
-        colorMenu.addAction(colorWidgetAction)
-        colorMenu.addSeparator()
-        actColor = colorMenu.addAction(self.tr("Custom Color..."))
-        actResetColor = colorMenu.addAction(self.tr("Reset Color"))
+        add_color_menu(
+            menu,
+            initial_color=QColor(self.fSkinColor[0], self.fSkinColor[1], self.fSkinColor[2]),
+            on_pick=_applyPluginColor,
+            on_reset=lambda: gCarla.gui.changePluginColor(self.fPluginId, (255, 255, 255), "255;255;255"),
+            dialog_title=self.tr("Change Color"),
+            reset_tooltip=self.tr("Reset to Default Color"),
+        )
 
         menu.addSeparator()
 
@@ -1614,20 +1587,6 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
             else:
                 new_skin = "minimal-dark" if new_dark else "minimal-light"
             gCarla.gui.changePluginSkin(self.fPluginId, new_skin)
-
-        elif actSel == actColor:
-            initial = QColor(self.fSkinColor[0], self.fSkinColor[1], self.fSkinColor[2])
-            color   = QColorDialog.getColor(initial, self, self.tr("Change Color"))
-
-            if not color.isValid():
-                return
-
-            color    = color.getRgb()[0:3]
-            colorStr = "%i;%i;%i" % color
-            gCarla.gui.changePluginColor(self.fPluginId, color, colorStr)
-
-        elif actSel == actResetColor:
-            gCarla.gui.changePluginColor(self.fPluginId, (255, 255, 255), "255;255;255")
 
         elif actSel == actFindInPatchbay:
             gCarla.gui.findPluginInPatchbay(self.fPluginId)
@@ -1728,7 +1687,7 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
             textMinim = self.tr("Set to Minimum (%f)" % minimum)
             textMaxim = self.tr("Set to Maximum (%f)" % maximum)
 
-        menu = QMenu(self)
+        menu = QMenu()
         actReset = menu.addAction(textReset)
         menu.addSeparator()
         actMinimum = menu.addAction(textMinim)

@@ -1357,63 +1357,18 @@ class CanvasBox(QGraphicsObject):
         act_x_properties = menu.addAction("Properties")
 
         # Catppuccin quick color preset submenu
-        colorMenu = QMenu("Color", menu)
-        paletteWidget = QWidget()
-        palLayout = QHBoxLayout(paletteWidget)
-        palLayout.setContentsMargins(6, 4, 6, 4)
-        palLayout.setSpacing(4)
-
-        from .theme import get_swatch_colors
-        swatch_colors = get_swatch_colors()
-        theme = canvas.theme
-
-        # Reset button
-        btn_reset = QPushButton("✕")
-        btn_reset.setToolTip("Reset to Default Color")
-        btn_reset.setFixedSize(22, 22)
-        btn_reset.setStyleSheet(
-            "QPushButton { font-weight: bold; color: %s; background: transparent;"
-            " border: 1px solid %s; border-radius: 3px; }"
-            "QPushButton:hover { color: %s; border-color: %s; background: %s; }"
-            % (theme.color_muted.name(), theme.color_muted.name(),
-               theme.color_text.name(), theme.color_text.name(),
-               theme.color_surface.name())
+        from .theme import add_color_menu
+        add_color_menu(
+            menu,
+            initial_color=(
+                self.m_custom_color
+                if self.m_custom_color
+                else QColor(canvas.theme.color_surface)
+            ),
+            on_pick=lambda colour: self.setCustomColor(colour.name()),
+            on_reset=lambda: self.setCustomColor(None),
+            dialog_title="Select Node Color",
         )
-        btn_reset.clicked.connect(lambda: (self.setCustomColor(None), menu.close()))
-        palLayout.addWidget(btn_reset)
-
-        for col_hex, col_name in swatch_colors:
-            btn_col = QPushButton()
-            btn_col.setToolTip(col_name)
-            btn_col.setFixedSize(22, 22)
-            btn_col.setStyleSheet(
-                "QPushButton { background-color: %s; border: 1px solid %s;"
-                " border-radius: 3px; }"
-                "QPushButton:hover { border: 2px solid %s; }"
-                % (col_hex, theme.color_muted.name(), theme.color_text.name())
-            )
-            btn_col.clicked.connect(lambda checked=False, c=col_hex: (self.setCustomColor(c), menu.close()))
-            palLayout.addWidget(btn_col)
-
-        colorWidgetAction = QWidgetAction(colorMenu)
-        colorWidgetAction.setDefaultWidget(paletteWidget)
-        colorMenu.addAction(colorWidgetAction)
-        colorMenu.addSeparator()
-
-        def pickCustomColor():
-            menu.close()
-            initial = self.m_custom_color if self.m_custom_color else QColor(canvas.theme.color_surface)
-            chosen = QColorDialog.getColor(initial, None, "Select Node Color")
-            if chosen.isValid():
-                self.setCustomColor(chosen.name())
-
-        act_custom_color = colorMenu.addAction("Custom Color...")
-        act_custom_color.triggered.connect(pickCustomColor)
-
-        act_reset_color = colorMenu.addAction("Reset Color")
-        act_reset_color.triggered.connect(lambda: (self.setCustomColor(None), menu.close()))
-
-        menu.addMenu(colorMenu)
 
         arrangeMenu = QMenu("Arrange & Align", menu)
         act_arr_connected_both = arrangeMenu.addAction("Arrange Connected (Both)")

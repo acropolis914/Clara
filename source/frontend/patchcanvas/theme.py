@@ -274,6 +274,88 @@ def get_swatch_colors():
     ]
 
 
+def add_color_menu(menu, initial_color, on_pick, on_reset,
+                   dialog_title="Select Color",
+                   reset_tooltip="Reset to Default Color",
+                   dialog_parent=None):
+    """Append the shared Color submenu used by rack and patchbay menus.
+
+    Swatches, hover chrome and the custom picker come from the active theme
+    tokens so every context menu renders identically.
+    """
+    from qt_compat import (
+        QColorDialog,
+        QHBoxLayout,
+        QPushButton,
+        QWidget,
+        QWidgetAction,
+    )
+    try:
+        from styles.theme_manager import theme_manager
+        t = theme_manager.engine.active_tokens or {}
+    except Exception:
+        t = {}
+
+    base = QColor(t.get("bg-primary", "#1e1e2e"))
+    muted = t.get("text-muted", "#6c7086")
+    surface2 = t.get("bg-hover", "#585b70")
+    text = t.get("text-primary", "#cdd6f4")
+    overlay1 = t.get("text-secondary", "#7f849c")
+    surface1 = t.get("bg-surface", "#45475a")
+    border_rgba = "rgba(%d, %d, %d, 102)" % (base.red(), base.green(), base.blue())
+
+    color_menu = menu.addMenu("Color")
+    palette_widget = QWidget()
+    layout = QHBoxLayout(palette_widget)
+    layout.setContentsMargins(6, 4, 6, 4)
+    layout.setSpacing(4)
+
+    btn_reset = QPushButton("✕")
+    btn_reset.setToolTip(reset_tooltip)
+    btn_reset.setFixedSize(22, 22)
+    btn_reset.setStyleSheet(
+        "QPushButton { font-weight: bold; color: %s; background: transparent;"
+        " border: 1px solid %s; border-radius: 3px;"
+        " padding: 0px; min-height: 0px; min-width: 0px; }"
+        "QPushButton:hover { color: %s; border-color: %s; background: %s; }"
+        % (muted, surface2, text, overlay1, surface1)
+    )
+    btn_reset.clicked.connect(lambda: (menu.close(), on_reset()))
+    layout.addWidget(btn_reset)
+
+    for col_hex, col_name in get_swatch_colors():
+        btn_col = QPushButton()
+        btn_col.setToolTip(col_name)
+        btn_col.setFixedSize(22, 22)
+        btn_col.setStyleSheet(
+            "QPushButton { background-color: %s; border: 1px solid %s;"
+            " border-radius: 3px; padding: 0px; min-height: 0px; min-width: 0px; }"
+            "QPushButton:hover { border: 2px solid %s; }"
+            % (col_hex, border_rgba, text)
+        )
+        btn_col.clicked.connect(
+            lambda checked=False, c=col_hex: (menu.close(), on_pick(QColor(c)))
+        )
+        layout.addWidget(btn_col)
+
+    widget_action = QWidgetAction(color_menu)
+    widget_action.setDefaultWidget(palette_widget)
+    color_menu.addAction(widget_action)
+    color_menu.addSeparator()
+
+    def pick_custom_color():
+        menu.close()
+        chosen = QColorDialog.getColor(initial_color, dialog_parent, dialog_title)
+        if chosen.isValid():
+            on_pick(chosen)
+
+    act_custom = color_menu.addAction("Custom Color...")
+    act_custom.triggered.connect(pick_custom_color)
+    act_reset = color_menu.addAction("Reset Color")
+    act_reset.triggered.connect(lambda: (menu.close(), on_reset()))
+    return color_menu
+
+
 def getThemeNames():
     """Return list of all theme names loaded from themes.json."""
     return list(load_themes_data().keys())
