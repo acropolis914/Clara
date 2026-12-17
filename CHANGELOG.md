@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-17 — Rack context menu parity
+
+- **fix(rack)**: rack slot context menu now matches the patchbay node context menu — the Color submenu is back at the top level (instead of nested under Appearance) and uses the same `get_swatch_colors()` preset list as patchbay nodes/containers, dropping duplicate Sky/Teal and Lavender/Mauve swatches. The custom color picker uses the native dialog like the patchbay menus.
+
 ### 2026-12-17 — Settings dialog restyle
 
 - **feat(settings)**: restyled `CarlaSettingsW` to match the modern rack look — dark card surfaces with subtle borders and inset muted card titles, quiet rounded sidebar with tinted selection pills, pill-shaped sliders (thin groove, round handle with accent ring), styled combo boxes/inputs, visible rounded checkbox indicators, flat footer buttons with a primary accent OK, and Lucide icons on the dialog buttons (Reset, Cancel, Apply, OK). Scoped to `QDialog#CarlaSettingsW` in `styles/base_primitives.qss`; all colors use palette roles.

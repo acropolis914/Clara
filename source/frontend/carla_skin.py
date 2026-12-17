@@ -1473,27 +1473,16 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
         is_dark = getattr(self, "is_dark", True)
         actDarkMode.setChecked(is_dark)
 
-        menuAppearance.addSeparator()
+        from patchcanvas.theme import get_swatch_colors
 
-        colorMenu = menuAppearance.addMenu(self.tr("Color"))
+        colorMenu = menu.addMenu(self.tr("Color"))
         paletteWidget = QWidget()
         palLayout = QHBoxLayout(paletteWidget)
         palLayout.setContentsMargins(6, 4, 6, 4)
         palLayout.setSpacing(4)
 
         p = get_active_skin_palette(getattr(self, "is_dark", True))
-        swatch_colors = [
-            (p['red'], "Red"),
-            (p['peach'], "Peach"),
-            (p['yellow'], "Yellow"),
-            (p['green'], "Green"),
-            (p['teal'], "Teal"),
-            (p['sky'], "Sky"),
-            (p['blue'], "Blue"),
-            (p['lavender'], "Lavender"),
-            (p['mauve'], "Mauve"),
-            (p['pink'], "Pink"),
-        ]
+        swatch_colors = get_swatch_colors()
 
         btn_reset = QPushButton("✕")
         btn_reset.setToolTip(self.tr("Reset to Default Color"))
@@ -1628,7 +1617,7 @@ class AbstractPluginSlot(QFrame, PluginEditParentMeta):
 
         elif actSel == actColor:
             initial = QColor(self.fSkinColor[0], self.fSkinColor[1], self.fSkinColor[2])
-            color   = QColorDialog.getColor(initial, self, self.tr("Change Color"), QColorDialog.DontUseNativeDialog)
+            color   = QColorDialog.getColor(initial, self, self.tr("Change Color"))
 
             if not color.isValid():
                 return
