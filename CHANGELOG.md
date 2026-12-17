@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **feat(patchbay)**: new **X-ray** toggle button (eye icon) in the left canvas toolbar. While enabled, nodes and groups that are partially or fully occluded by higher-z nodes/groups get a dashed wireframe (outline, header separator, title, in the item's accent colour) painted on top of everything via `PatchScene.drawForeground`. A 50 ms change check refreshes the overlay while nodes or groups move, and it is skipped for the minimap render.
 - **feat(patchbay)**: x-ray wireframe style is customizable under **Settings → Patchbay → X-ray overlay**: line type (solid/dotted/dashed), thickness (1–8 px, constant on screen at any zoom), and opacity (10–100%). Changes preview live on the canvas. Stored under `Canvas/XrayStroke`, `Canvas/XrayThickness` and `Canvas/XrayOpacity`.
+- **fix(patchbay)**: load `Canvas/XrayStroke`, `Canvas/XrayThickness` and `Canvas/XrayOpacity` into `HostWindow.fSavedSettings` so saved x-ray style values survive Apply and restart (previously `setupCanvas()` always fell back to defaults).
 - **test(patchbay)**: `test_patchcanvas_qt.py` renders an occluded node with and without x-ray and asserts the overlay is painted, and that changing the style options changes the output.
 
 ### 2026-12-16 — Patchbay cable cleanup and group layering

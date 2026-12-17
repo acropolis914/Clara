@@ -350,6 +350,21 @@ class SettingsMixin:
                 CARLA_DEFAULT_CANVAS_LINE_OPACITY,
                 int,
             ),
+            CARLA_KEY_CANVAS_XRAY_STROKE: settings.value(
+                CARLA_KEY_CANVAS_XRAY_STROKE,
+                CARLA_DEFAULT_CANVAS_XRAY_STROKE,
+                str,
+            ),
+            CARLA_KEY_CANVAS_XRAY_THICKNESS: settings.value(
+                CARLA_KEY_CANVAS_XRAY_THICKNESS,
+                CARLA_DEFAULT_CANVAS_XRAY_THICKNESS,
+                int,
+            ),
+            CARLA_KEY_CANVAS_XRAY_OPACITY: settings.value(
+                CARLA_KEY_CANVAS_XRAY_OPACITY,
+                CARLA_DEFAULT_CANVAS_XRAY_OPACITY,
+                int,
+            ),
             CARLA_KEY_CANVAS_ARRANGE_STYLE: settings.value(
                 CARLA_KEY_CANVAS_ARRANGE_STYLE,
                 CARLA_DEFAULT_CANVAS_ARRANGE_STYLE,
