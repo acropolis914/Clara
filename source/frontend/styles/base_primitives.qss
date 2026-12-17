@@ -721,3 +721,179 @@ QScrollBar::add-line, QScrollBar::sub-line {
     border: none;
     background: none;
 }
+
+/* ====================================================================================================
+   Settings dialog — matches the modern rack slot look: flat cards, compact
+   sidebar, tinted selection, pill sliders. Scoped to CarlaSettingsW so the
+   rest of the app keeps its own primitives.
+   ==================================================================================================== */
+
+QDialog#CarlaSettingsW {
+    background-color: palette(window);
+}
+
+/* Sidebar navigation: quiet list with rounded hover/selection pills */
+QDialog#CarlaSettingsW QTableWidget#lw_page {
+    background-color: palette(window);
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-md);
+    padding: var(--space-xs);
+    outline: none;
+    selection-background-color: transparent;
+    selection-color: palette(window-text);
+}
+
+QDialog#CarlaSettingsW QTableWidget#lw_page::item {
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    color: palette(window-text);
+}
+
+QDialog#CarlaSettingsW QTableWidget#lw_page::item:hover:!selected {
+    background-color: palette(shadow);
+}
+
+QDialog#CarlaSettingsW QTableWidget#lw_page::item:selected {
+    background-color: palette(shadow);
+    color: palette(window-text);
+}
+
+/* Cards: one quiet border, rounded corners, title inside the card */
+QDialog#CarlaSettingsW QGroupBox {
+    background-color: palette(window);
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-md);
+    margin-top: 0px;
+    padding: 30px 10px 10px 10px;
+    font-weight: 700;
+    color: palette(window-text);
+}
+
+QDialog#CarlaSettingsW QGroupBox::title {
+    subcontrol-origin: padding;
+    subcontrol-position: top left;
+    left: 12px;
+    top: 8px;
+    padding: 0px;
+    color: palette(placeholder-text);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+}
+
+QDialog#CarlaSettingsW QGroupBox QLabel,
+QDialog#CarlaSettingsW QGroupBox QRadioButton,
+QDialog#CarlaSettingsW QLabel {
+    background: transparent;
+}
+
+/* Checkboxes: visible rounded indicator on dark cards */
+QDialog#CarlaSettingsW QCheckBox {
+    spacing: 7px;
+    color: palette(window-text);
+}
+
+QDialog#CarlaSettingsW QCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-xs);
+    background-color: palette(window);
+}
+
+QDialog#CarlaSettingsW QCheckBox::indicator:hover {
+    border-color: palette(highlight);
+}
+
+QDialog#CarlaSettingsW QCheckBox::indicator:checked,
+QDialog#CarlaSettingsW QCheckBox::indicator:indeterminate {
+    background-color: palette(highlight);
+    border-color: palette(highlight);
+}
+
+QDialog#CarlaSettingsW QCheckBox::indicator:disabled {
+    border-color: palette(mid);
+    background-color: palette(window);
+}
+
+/* Form controls */
+QDialog#CarlaSettingsW QLineEdit,
+QDialog#CarlaSettingsW QSpinBox,
+QDialog#CarlaSettingsW QDoubleSpinBox,
+QDialog#CarlaSettingsW QComboBox {
+    background-color: palette(window);
+    color: palette(window-text);
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
+    min-height: 22px;
+}
+
+QDialog#CarlaSettingsW QLineEdit:focus,
+QDialog#CarlaSettingsW QSpinBox:focus,
+QDialog#CarlaSettingsW QDoubleSpinBox:focus,
+QDialog#CarlaSettingsW QComboBox:focus,
+QDialog#CarlaSettingsW QComboBox:hover {
+    border-color: palette(highlight);
+}
+
+QDialog#CarlaSettingsW QComboBox QAbstractItemView {
+    background-color: palette(base);
+    color: palette(window-text);
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-sm);
+    padding: var(--space-xs);
+    selection-background-color: palette(shadow);
+    selection-color: palette(highlight);
+    outline: none;
+}
+
+/* Sliders: thin groove, round handle with accent ring (rack look) */
+QDialog#CarlaSettingsW QSlider::groove:horizontal {
+    height: 4px;
+    background-color: palette(mid);
+    border-radius: 2px;
+}
+
+QDialog#CarlaSettingsW QSlider::sub-page:horizontal {
+    background-color: palette(highlight);
+    border-radius: 2px;
+}
+
+QDialog#CarlaSettingsW QSlider::handle:horizontal {
+    width: 12px;
+    height: 12px;
+    margin: -5px 0px;
+    background-color: palette(window-text);
+    border: 2px solid palette(highlight);
+    border-radius: 7px;
+}
+
+QDialog#CarlaSettingsW QSlider::handle:horizontal:hover {
+    background-color: palette(highlight);
+}
+
+/* Footer buttons: flat, roomy, accent OK */
+QDialog#CarlaSettingsW QPushButton {
+    background-color: transparent;
+    border: 1px solid palette(mid);
+    border-radius: var(--radius-sm);
+    padding: 5px 12px;
+}
+
+QDialog#CarlaSettingsW QPushButton:hover {
+    background-color: palette(shadow);
+    border-color: palette(highlight);
+}
+
+QDialog#CarlaSettingsW QPushButton[primary="true"] {
+    background-color: palette(highlight);
+    color: palette(window);
+    border: 1px solid palette(highlight);
+    font-weight: 700;
+}
+
+QDialog#CarlaSettingsW QPushButton[primary="true"]:hover {
+    background-color: palette(link);
+    border-color: palette(link);
+}

@@ -686,6 +686,27 @@ class CarlaSettingsW(QDialog):
         # Set-up connections
 
         self.accepted.connect(self.slot_saveSettings)
+        ok_button = self.ui.buttonBox.button(QDialogButtonBox.Ok)
+        if ok_button is not None:
+            ok_button.setProperty("primary", True)
+        try:
+            from widgets.lucide import lucide_icon
+            app = QApplication.instance()
+            pal = app.palette() if app is not None else self.palette()
+            fg = pal.color(QPalette.WindowText).name()
+            inv = pal.color(QPalette.Window).name()
+            for std_btn, glyph, color in (
+                (QDialogButtonBox.Reset, "refresh-cw", fg),
+                (QDialogButtonBox.Cancel, "x", fg),
+                (QDialogButtonBox.Apply, "save", fg),
+                (QDialogButtonBox.Ok, "square-check", inv),
+            ):
+                btn = self.ui.buttonBox.button(std_btn)
+                icon = lucide_icon(glyph, 16, color)
+                if btn is not None and icon is not None:
+                    btn.setIcon(icon)
+        except Exception:
+            pass
         self.ui.buttonBox.addButton(QDialogButtonBox.Apply).clicked.connect(
             self.slot_applySettings
         )

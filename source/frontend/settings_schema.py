@@ -506,7 +506,7 @@ PATCHBAY_SCHEMA = {
                         {
                             "id": "signal_flow",
                             "type": "checkbox",
-                            "label": "Signal flow & cable pulses",
+                            "label": "Signal flow && cable pulses",
                             "tooltip": "Live audio activity pulse traveling along patchbay cables",
                             "key": CARLA_KEY_CANVAS_SIGNAL_FLOW,
                             "default": CARLA_DEFAULT_CANVAS_SIGNAL_FLOW,

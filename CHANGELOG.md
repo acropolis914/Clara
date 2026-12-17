@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### 2026-12-17 — Settings dialog restyle
+
+- **feat(settings)**: restyled `CarlaSettingsW` to match the modern rack look — dark card surfaces with subtle borders and inset muted card titles, quiet rounded sidebar with tinted selection pills, pill-shaped sliders (thin groove, round handle with accent ring), styled combo boxes/inputs, visible rounded checkbox indicators, flat footer buttons with a primary accent OK, and Lucide icons on the dialog buttons (Reset, Cancel, Apply, OK). Scoped to `QDialog#CarlaSettingsW` in `styles/base_primitives.qss`; all colors use palette roles.
+- **fix(settings)**: escape the `&` in the "Signal flow && cable pulses" checkbox label so it renders as `Signal flow & cable pulses` instead of a mnemonic underscore.
+
 ### 2026-12-17 — Patchbay x-ray mode
 
 - **feat(patchbay)**: new **X-ray** toggle button (eye icon) in the left canvas toolbar. While enabled, nodes and groups that are partially or fully occluded by higher-z nodes/groups get a dashed wireframe (outline, header separator, title, in the item's accent colour) painted on top of everything via `PatchScene.drawForeground`. A 50 ms change check refreshes the overlay while nodes or groups move, and it is skipped for the minimap render.
